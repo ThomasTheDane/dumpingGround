@@ -1,0 +1,45 @@
+{
+  "generatedBy": "scripts/generate-assets.mjs",
+  "texture": {
+    "filename": "specimen-texture.png",
+    "width": 1024,
+    "height": 1024,
+    "bytes": 2752435,
+    "sha256": "7b16aafcb68213f1ae3186d32d0619466ac33bbcc6aa5dfb8c5fbc9989be91da"
+  },
+  "tiers": [
+    {
+      "id": "standard",
+      "label": "Standard",
+      "filename": "shader-standard.frag.glsl",
+      "bytes": 524288,
+      "codeBytes": 30099,
+      "gzipBytes": 360977,
+      "stages": 32,
+      "description": "512 KB payload · 32 unrolled WebGL2 stages",
+      "sha256": "d219c887ef925dc55107b935dc5f6c47a5033f82ecb810dc7e4ab16727faa50d"
+    },
+    {
+      "id": "large",
+      "label": "Large",
+      "filename": "shader-large.frag.glsl",
+      "bytes": 1572864,
+      "codeBytes": 86150,
+      "gzipBytes": 1081825,
+      "stages": 96,
+      "description": "1.5 MB payload · 96 unrolled WebGL2 stages",
+      "sha256": "aa3647f7264ca70a4f8d9808c262b5df2ab2766a5ff7e079791be4f07f0405a1"
+    },
+    {
+      "id": "massive",
+      "label": "Massive",
+      "filename": "shader-massive.frag.glsl",
+      "bytes": 3145728,
+      "codeBytes": 142223,
+      "gzipBytes": 2179939,
+      "stages": 160,
+      "description": "3.0 MB payload · 160 unrolled WebGL2 stages",
+      "sha256": "39e61510dfab7803deb315237b22518078ad6d61d2f2219531f20678aee7b598"
+    }
+  ]
+}

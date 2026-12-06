@@ -1,0 +1,18 @@
+# OS & logs
+.DS_Store
+*.log
+
+# Build dependencies (never commit to GitHub Pages)
+**/node_modules/
+gifskiWasmConverter/crates/gifski-wasm/target/
+
+# Environment files & local server secrets / SQLite DB / browser sessions
+.env
+.env.*
+!.env.example
+HICAggregator/data/
+HICAggregator/dist/
+
+# Compiled local macOS helper binary
+motionGraphicHIC/siri_neural_tts
+readoutloudExtension/dist/

@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dodecahedron Vertex Warped-Cube Visualizer</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="importmap" nonce="__CSP_NONCE__">
+      {
+        "imports": {
+          "three": "./vendor/three/three.module.js",
+          "three/addons/": "./vendor/three/addons/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <main class="viewport-pane" aria-label="3D Geometry Viewport">
+        <div id="canvas-container" class="canvas-container"></div>
+
+        <!-- Top Mode Switcher & Direct 3D Print Buttons -->
+        <div class="hud-top-bar">
+          <div class="mode-tabs" role="tablist" aria-label="Visualization Mode">
+            <button
+              id="mode-single-btn"
+              type="button"
+              class="mode-tab is-active"
+              role="tab"
+              aria-selected="true"
+            >
+              1 Corner Fit
+            </button>
+            <button
+              id="mode-dodec-btn"
+              type="button"
+              class="mode-tab"
+              role="tab"
+              aria-selected="false"
+            >
+              Full Dodecahedron (20×)
+            </button>
+            <button
+              id="mode-bed-btn"
+              type="button"
+              class="mode-tab"
+              role="tab"
+              aria-selected="false"
+              title="Preview 16 pieces in a tightly nested, staggered 4×4 grid (3 mm uniform gap) on the Z=0 printer bed with contact side down and hollow side up"
+            >
+              4×4 Print Bed (16×)
+            </button>
+          </div>
+
+          <div class="hud-right-cluster">
+            <div class="legend-bar">
+              <span class="legend-item">
+                <span class="legend-swatch swatch-outer"></span>
+                3 Contact Faces (108° / 116.57°)
+              </span>
+              <span class="legend-item">
+                <span class="legend-swatch swatch-inner"></span>
+                3 Inner Faces
+              </span>
+              <span id="legend-cavity-item" class="legend-item" hidden>
+                <span class="legend-swatch swatch-cavity"></span>
+                Hollow Cavity
+              </span>
+              <span id="legend-bevel-item" class="legend-item" hidden>
+                <span class="legend-swatch swatch-bevel"></span>
+                3-Corner T-Cutout Walls
+              </span>
+            </div>
+
+            <button
+              id="hud-hollow-btn"
+              type="button"
+              class="hud-hollow-btn"
+              aria-pressed="false"
+              title="Hollow out the interior while keeping all 3 dodecahedron contact sides fully intact"
+            >
+              Hollow Out Inside
+            </button>
+
+            <button
+              id="hud-export-stl-btn"
+              type="button"
+              class="hud-print-btn"
+              title="Download watertight Binary STL of ONLY 1 vertex piece, flat on a dodecahedron contact face at Z=0"
+            >
+              1× Piece (.STL)
+            </button>
+
+            <button
+              id="hud-export-grid-stl-btn"
+              type="button"
+              class="hud-print-btn hud-grid-print-btn"
+              title="Download tightly nested, staggered 4×4 grid (16 pieces, 3 mm gap) Binary STL, flat on a dodecahedron contact face at Z=0 with hollow side facing up"
+            >
+              4×4 Grid · 16× (.STL)
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom Camera & Overlay Controls -->
+        <div class="hud-bottom-bar">
+          <div class="hud-group">
+            <span class="hud-label">Camera</span>
+            <button id="cam-iso-btn" type="button" class="hud-chip is-active">
+              3D Studio
+            </button>
+            <button id="cam-cavity-btn" type="button" class="hud-chip">
+              Underside / Cavity
+            </button>
+            <button id="cam-top-btn" type="button" class="hud-chip">
+              Top-Down Y (120°)
+            </button>
+            <button id="cam-side-btn" type="button" class="hud-chip">
+              Cross-Section (37.38°)
+            </button>
+          </div>
+
+          <div class="hud-group">
+            <span class="hud-label">Overlays</span>
+            <button id="toggle-faces-btn" type="button" class="hud-chip is-active">
+              Dodecahedron Faces
+            </button>
+            <button id="toggle-pentagrams-btn" type="button" class="hud-chip is-active">
+              Pentagram Stars
+            </button>
+            <button id="toggle-angles-btn" type="button" class="hud-chip is-active">
+              3D Angles &amp; Axes
+            </button>
+            <button id="toggle-spin-btn" type="button" class="hud-chip">
+              Auto-Orbit
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <aside class="inspector-pane" aria-label="Mathematical Controls and Metrics">
+        <header class="inspector-header">
+          <div class="eyebrow">3D Trihedral Corner Geometry</div>
+          <h1>Dodecahedron Vertex Object</h1>
+          <p class="header-desc">
+            Exact 6-faced planar convex hexahedron (<em>warped cube</em>) seated flush
+            where 3 pentagons &amp; pentagrams meet at 108° corners and 116.57° dihedral
+            angles.
+          </p>
+        </header>
+
+        <section class="panel-section">
+          <div class="section-title-row">
+            <h2>Shape Presets</h2>
+            <span id="face-count-badge" class="pill-badge">6 Faces · 8 Verts</span>
+          </div>
+          <div id="preset-grid" class="preset-grid"></div>
+          <p id="preset-description" class="preset-description"></p>
+        </section>
+
+        <section class="panel-section">
+          <h2>Parametric Geometry</h2>
+
+          <div class="control-block hollow-control-card">
+            <div class="hollow-top-row">
+              <button
+                id="toggle-hollow-btn"
+                type="button"
+                class="action-btn hollow-toggle-btn"
+                aria-pressed="false"
+              >
+                Hollow Out Inside
+              </button>
+            </div>
+            <div class="control-header">
+              <label for="fill-slider">Interior Fill Thickness</label>
+              <output id="fill-output" for="fill-slider" class="mono-val"
+                >100% (Original Solid)</output
+              >
+            </div>
+            <input
+              id="fill-slider"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="100"
+            />
+            <div class="slider-marks">
+              <span>0% Nothing</span>
+              <span>25% Thin Wall</span>
+              <span>50% Half</span>
+              <span>100% Original</span>
+            </div>
+            <div id="fill-detail-line" class="hollow-detail-line">
+              Original solid shape · all 3 contact faces flush
+            </div>
+          </div>
+
+          <div class="control-block trim-control-card">
+            <div class="control-header">
+              <label for="trim-slider">3-Corner Slide-Off (Upward T-Cutout)</label>
+              <output id="trim-output" for="trim-slider" class="mono-val mono-emerald"
+                >0% (Full 3-Corner)</output
+              >
+            </div>
+            <input
+              id="trim-slider"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="0"
+            />
+            <div class="quick-size-row">
+              <button
+                type="button"
+                class="mini-btn mini-trim-btn is-selected"
+                data-trim="0"
+              >
+                0% Uncut
+              </button>
+              <button
+                type="button"
+                class="mini-btn mini-trim-btn"
+                data-trim="35"
+                title="Cut 35% of the 3 upward parallelograms from the blue dots"
+              >
+                35% Wide T
+              </button>
+              <button
+                type="button"
+                class="mini-btn mini-trim-btn"
+                data-trim="55"
+                title="Balanced T-shape connecting center white dot to the 3 yellow dots"
+              >
+                55% T-Shape
+              </button>
+              <button
+                type="button"
+                class="mini-btn mini-trim-btn"
+                data-trim="75"
+                title="Slim T-shape arms from center white dot to the 3 yellow dots"
+              >
+                75% Slim T
+              </button>
+            </div>
+            <div id="trim-detail-line" class="trim-detail-line">
+              Uncut · cuts 3 upward parallelograms from blue dots into T-shape
+            </div>
+          </div>
+
+          <div class="control-block">
+            <div class="control-header">
+              <label for="kappa-slider">Cube Warp / Depth Factor (κ)</label>
+              <output id="kappa-output" for="kappa-slider" class="mono-val">1.000</output>
+            </div>
+            <input
+              id="kappa-slider"
+              type="range"
+              min="0.50"
+              max="1.65"
+              step="0.005"
+              value="1.00"
+            />
+            <div class="slider-marks">
+              <span>0.50 Pyramid</span>
+              <span>1.00 Equal-Edge Cube</span>
+              <span>1.45 Ortho 90°</span>
+            </div>
+          </div>
+
+          <div class="control-block">
+            <div class="control-header">
+              <label for="leg-slider">Contact Leg Length (L)</label>
+              <div class="mm-input-wrap">
+                <input
+                  id="leg-number-input"
+                  class="mm-number-input"
+                  type="number"
+                  min="5"
+                  max="250"
+                  step="0.5"
+                  value="50"
+                  aria-label="Exact Leg Length in millimeters"
+                />
+                <span class="mm-unit">mm</span>
+              </div>
+            </div>
+            <input
+              id="leg-slider"
+              type="range"
+              min="10"
+              max="70"
+              step="0.5"
+              value="50"
+            />
+            <div class="quick-size-row">
+              <button type="button" class="mini-btn" data-leg="10">10 mm</button>
+              <button type="button" class="mini-btn" data-leg="25">25 mm (1″)</button>
+              <button type="button" class="mini-btn is-selected" data-leg="50">
+                50 mm (2″)
+              </button>
+              <button type="button" class="mini-btn" data-leg="70">
+                70 mm (½ Edge)
+              </button>
+            </div>
+          </div>
+
+          <div class="control-block">
+            <div class="control-header">
+              <label for="explode-slider">Explode / Seat Fit Offset</label>
+              <output id="explode-output" for="explode-slider" class="mono-val"
+                >0% (Flush)</output
+              >
+            </div>
+            <input
+              id="explode-slider"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="0"
+            />
+          </div>
+        </section>
+
+        <!-- Dedicated 1-Piece & 4x4 Grid 3D Printer CAD Export Card -->
+        <section class="panel-section print-export-card" aria-label="3D Printer CAD Export">
+          <div class="section-title-row">
+            <h2>3D Print CAD Model</h2>
+            <span class="pill-badge badge-green">Contact Side on Bed</span>
+          </div>
+          <p class="print-card-note">
+            Exports <strong>only the snug vertex pieces</strong> (dodecahedron excluded) in
+            mm. One dodecahedron contact face rests flat on <code>Z = 0</code> with the
+            hollow cavity facing up, and the 4×4 grid offsets alternating rows/columns for
+            tight honeycomb nesting (3 mm gap, no giant holes).
+          </p>
+          <div class="print-meta-row">
+            <span class="print-meta-label">1× Piece Box (X×Y×Z):</span>
+            <span id="print-bed-dims" class="mono-val">—</span>
+          </div>
+          <div class="print-meta-row">
+            <span class="print-meta-label">4×4 Staggered (16× · 3 mm gap):</span>
+            <span id="print-grid-dims" class="mono-val mono-cyan">—</span>
+          </div>
+          <button id="export-stl-btn" type="button" class="action-btn print-cta-btn">
+            Download 1 Vertex Piece (.STL)
+          </button>
+          <button id="export-grid-stl-btn" type="button" class="action-btn print-grid-cta-btn">
+            Download 4×4 Grid — 16 Pieces (.STL)
+          </button>
+          <div class="export-row">
+            <button id="export-obj-btn" type="button" class="action-btn secondary-btn">
+              1× CAD Mesh (.OBJ)
+            </button>
+            <button id="export-ascii-stl-btn" type="button" class="action-btn secondary-btn">
+              1× ASCII .STL
+            </button>
+          </div>
+          <div id="export-status-msg" class="export-status" role="status" aria-live="polite" hidden></div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-title-row">
+            <h2>Exact Dimensions &amp; Angles</h2>
+            <span class="pill-badge">Coplanar (0.00 mm err)</span>
+          </div>
+
+          <div class="metrics-cards">
+            <div class="metric-card">
+              <span class="metric-label">Axial Height (H)</span>
+              <strong id="m-height" class="metric-value">—</strong>
+              <span id="m-height-ratio" class="metric-sub">—</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Edge Span (W = φ·L)</span>
+              <strong id="m-width" class="metric-value">—</strong>
+              <span class="metric-sub">1.6180 × L</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Equator Ridge</span>
+              <strong id="m-equator" class="metric-value">—</strong>
+              <span id="m-equator-ratio" class="metric-sub">—</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Inner Apex Ridge</span>
+              <strong id="m-inner-ridge" class="metric-value">—</strong>
+              <span id="m-inner-ratio" class="metric-sub">—</span>
+            </div>
+          </div>
+
+          <table class="angle-table" aria-label="Geometric Angles and Properties">
+            <tbody id="angle-table-body"></tbody>
+          </table>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-title-row">
+            <h2>2D Unfolded Fabrication Net</h2>
+            <span class="pill-badge">True Scale SVG</span>
+          </div>
+          <div class="net-box">
+            <svg
+              id="net-svg"
+              class="net-svg"
+              viewBox="-150 -150 300 300"
+              role="img"
+              aria-label="2D Unfolded Pattern Net"
+            ></svg>
+          </div>
+          <div class="net-legend">
+            <span><strong>Solid:</strong> Outer Cut</span>
+            <span><strong>Dashed:</strong> Fold Seam</span>
+          </div>
+          <button id="export-svg-btn" type="button" class="action-btn secondary-btn">
+            Download 2D Cut Pattern (.SVG)
+          </button>
+        </section>
+      </aside>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

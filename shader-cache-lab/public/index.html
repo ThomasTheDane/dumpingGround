@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none';"
+  >
+  <meta name="local-csrf-token" content="__LOCAL_CSRF_TOKEN__">
+  <title>Shader &amp; Texture Cache Lab</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="sheet">
+    <header class="masthead">
+      <div class="masthead-top">
+        <a id="back-link" class="back-link" href="../../index.html">&larr; Project Index</a>
+        <span class="masthead-tag">No. 09 &middot; Graphics &amp; Cache Timing</span>
+        <span id="server-pill" class="mode-pill mode-pill-checking">Detecting server&hellip;</span>
+      </div>
+      <h1>Shader &amp; Texture Cache Lab</h1>
+      <p class="masthead-lead">
+        Primes the browser&rsquo;s OS-backed <strong>HTTP disk cache</strong> and <strong>GPU compiled shader cache</strong> with a synthetic optical texture and a large WebGL2 fragment shader, then probes whether a clean-room reload finishes fast enough to detect a cache hit.
+      </p>
+    </header>
+
+    <div id="error-banner" class="alert-banner hidden" role="alert">
+      <strong id="error-title">Notice</strong>
+      <span id="error-message"></span>
+    </div>
+
+    <section class="experiment-grid" aria-label="Primary Cache Experiment">
+      <!-- Left Column: Specimen Preview Viewport -->
+      <div class="panel viewport-panel">
+        <div class="panel-header">
+          <div>
+            <span class="panel-eyebrow">Specimen Viewport</span>
+            <h2 class="panel-title">Procedural Interferometer Texture</h2>
+          </div>
+          <div class="segmented" role="group" aria-label="Viewport Display Mode">
+            <button id="view-shaded" class="seg-btn active" type="button" disabled>Shaded</button>
+            <button id="view-raw" class="seg-btn" type="button" disabled>Raw PNG</button>
+            <button id="toggle-motion" class="seg-btn" type="button" disabled>Pause</button>
+          </div>
+        </div>
+
+        <div class="canvas-stage">
+          <canvas id="preview-canvas" width="512" height="512"></canvas>
+          <div id="canvas-placeholder" class="canvas-placeholder">
+            <div class="placeholder-reticle" aria-hidden="true"></div>
+            <p class="placeholder-title">Assets not pre-loaded</p>
+            <p class="placeholder-sub">
+              The shader and texture are intentionally untouched on page load so your first probe measures a genuine cold state.
+            </p>
+          </div>
+          <div id="progress-overlay" class="progress-overlay hidden" aria-live="polite">
+            <div class="progress-card">
+              <div class="progress-label-row">
+                <span id="progress-stage">Working&hellip;</span>
+                <span id="progress-detail" class="mono">0%</span>
+              </div>
+              <div class="progress-track">
+                <div id="progress-fill" class="progress-fill"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <dl class="specimen-meta">
+          <div class="meta-cell">
+            <dt>Active Variant</dt>
+            <dd id="meta-variant" class="mono">#1</dd>
+          </div>
+          <div class="meta-cell">
+            <dt>Shader Payload</dt>
+            <dd id="meta-shader" class="mono">1.50 MB &middot; 96 stages</dd>
+          </div>
+          <div class="meta-cell">
+            <dt>Texture PNG</dt>
+            <dd id="meta-texture" class="mono">1024&times;1024</dd>
+          </div>
+          <div class="meta-cell">
+            <dt>GPU Renderer</dt>
+            <dd id="meta-gpu" class="mono meta-truncate">Detecting WebGL2&hellip;</dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- Right Column: Actions & Detection Verdict -->
+      <div class="panel control-panel">
+        <div class="panel-header">
+          <div>
+            <span class="panel-eyebrow">Experiment Controls</span>
+            <h2 class="panel-title">Warm Cache &amp; Timing Probe</h2>
+          </div>
+          <span id="throttle-badge" class="stamp mono">Throttle: checking&hellip;</span>
+        </div>
+
+        <div class="primary-actions">
+          <button id="btn-warm" class="action-btn action-warm" type="button">
+            <span class="action-step">01</span>
+            <span class="action-copy">
+              <span class="action-label">Cache Texture &amp; Shader</span>
+              <span class="action-hint">Fetch assets into OS HTTP disk cache, compile WebGL2 shader, draw &amp; sync to GPU disk cache, then drop JS refs.</span>
+            </span>
+          </button>
+
+          <button id="btn-probe" class="action-btn action-probe" type="button">
+            <span class="action-step">02</span>
+            <span class="action-copy">
+              <span class="action-label">Check If Cached</span>
+              <span class="action-hint">Clean-room reload (fresh fetch + new offscreen WebGL2 context) timed to detect cache hits by speed alone.</span>
+            </span>
+          </button>
+        </div>
+
+        <div class="utility-actions">
+          <button id="btn-calibrate" class="util-btn" type="button" title="Measures a separate disposable variant so the current variant stays untouched">
+            Calibrate Cold Baseline
+          </button>
+          <button id="btn-next-variant" class="util-btn" type="button" title="Switches ?v=N and GLSL VARIANT_SALT to guarantee an uncached asset &amp; shader key">
+            New Uncached Variant
+          </button>
+          <button id="btn-reload" class="util-btn" type="button" title="Reloads page while keeping current variant &amp; tier in the URL to verify disk cache persistence">
+            Reload Page
+          </button>
+        </div>
+
+        <!-- Live Verdict Box -->
+        <div id="verdict-card" class="verdict-card verdict-idle" aria-live="polite">
+          <div class="verdict-top">
+            <span class="verdict-eyebrow">Timing Detection Verdict</span>
+            <span id="verdict-badge" class="verdict-badge">READY</span>
+          </div>
+          <p id="verdict-headline" class="verdict-headline">
+            Waiting for first run
+          </p>
+          <p id="verdict-summary" class="verdict-summary">
+            Click <strong>Check If Cached</strong> first to observe a cold miss, or click <strong>Cache Texture &amp; Shader</strong> to prime the OS/browser caches and then probe again (even after reloading the page).
+          </p>
+
+          <div class="metrics-grid">
+            <div class="metric-tile">
+              <div class="metric-head">
+                <span class="metric-name">Shader Fetch</span>
+                <span id="tag-shader" class="mini-tag mini-idle">&mdash;</span>
+              </div>
+              <div id="val-shader" class="metric-value mono">&mdash;</div>
+              <div id="sub-shader" class="metric-sub mono">threshold 250 ms</div>
+            </div>
+
+            <div class="metric-tile">
+              <div class="metric-head">
+                <span class="metric-name">Texture Fetch</span>
+                <span id="tag-texture" class="mini-tag mini-idle">&mdash;</span>
+              </div>
+              <div id="val-texture" class="metric-value mono">&mdash;</div>
+              <div id="sub-texture" class="metric-sub mono">threshold 250 ms</div>
+            </div>
+
+            <div class="metric-tile">
+              <div class="metric-head">
+                <span class="metric-name">GPU Compile</span>
+                <span id="tag-gpu" class="mini-tag mini-idle">&mdash;</span>
+              </div>
+              <div id="val-gpu" class="metric-value mono">&mdash;</div>
+              <div id="sub-gpu" class="metric-sub mono">threshold 250 ms</div>
+            </div>
+
+            <div class="metric-tile">
+              <div class="metric-head">
+                <span class="metric-name">Total Probe</span>
+                <span id="tag-total" class="mini-tag mini-idle">&mdash;</span>
+              </div>
+              <div id="val-total" class="metric-value mono">&mdash;</div>
+              <div id="sub-total" class="metric-sub mono">incl. tex upload</div>
+            </div>
+          </div>
+
+          <div class="truth-strip">
+            <span class="truth-label">Diagnostic Cross-Check</span>
+            <span id="truth-text" class="truth-text mono">
+              ResourceTiming transferSize &amp; server request delta appear here after a probe.
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Visual Timing Comparison -->
+    <section class="panel chart-panel" aria-label="Timing Comparison">
+      <div class="panel-header">
+        <div>
+          <span class="panel-eyebrow">Side-by-Side Comparison</span>
+          <h2 class="panel-title">Measured Latency vs. Detection Threshold</h2>
+        </div>
+        <div class="chart-legend">
+          <span class="legend-item"><span class="swatch swatch-cold"></span>Cold Baseline</span>
+          <span class="legend-item"><span class="swatch swatch-warm"></span>Last Cache Warm</span>
+          <span class="legend-item"><span class="swatch swatch-probe"></span>Last Probe</span>
+          <span class="legend-item"><span class="swatch swatch-thresh"></span>Threshold</span>
+        </div>
+      </div>
+      <div id="chart-container" class="chart-container">
+        <p class="chart-empty">Run a calibration, cache warm, or probe to populate timing bars.</p>
+      </div>
+    </section>
+
+    <!-- Network Throttling & Parameters -->
+    <section class="settings-grid" aria-label="Throttling and Parameters">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <span class="panel-eyebrow">Local Development Support</span>
+            <h2 class="panel-title">Network Throttling</h2>
+          </div>
+          <span id="server-req-count" class="stamp mono">Server hits: &mdash;</span>
+        </div>
+
+        <div id="throttle-server-ui">
+          <p class="panel-note">
+            Applies simulated latency and streaming bandwidth caps strictly to <code>/assets/*</code> (shader &amp; texture). UI and API stay instant, and asset URLs remain unchanged so HTTP cache keys are preserved.
+          </p>
+
+          <div class="preset-row" role="group" aria-label="Throttle Presets">
+            <button class="preset-btn" type="button" data-preset="none">Off (LAN)</button>
+            <button class="preset-btn" type="button" data-preset="4g">Simulated 4G</button>
+            <button class="preset-btn" type="button" data-preset="fast3g">Fast 3G</button>
+            <button class="preset-btn" type="button" data-preset="slow3g">Slow 3G</button>
+          </div>
+
+          <form id="throttle-form" class="inline-form" novalidate>
+            <label class="field">
+              <span>Bandwidth (KB/s)</span>
+              <input id="input-kbps" type="number" min="0" max="100000" step="10" value="1500">
+            </label>
+            <label class="field">
+              <span>Latency / RTT (ms)</span>
+              <input id="input-latency" type="number" min="0" max="5000" step="10" value="120">
+            </label>
+            <button id="btn-apply-throttle" class="util-btn util-btn-strong" type="submit">Apply</button>
+            <button id="btn-reset-stats" class="util-btn" type="button">Reset Hits</button>
+          </form>
+
+          <p id="throttle-estimate" class="estimate-line mono">
+            Est. cold transfer: &mdash;
+          </p>
+        </div>
+
+        <div id="throttle-static-ui" class="static-notice hidden">
+          <p>
+            <strong>Running in static hosting mode</strong> (no local Node throttling server detected). On localhost or fast connections, cold fetches can finish in milliseconds. Choose either option:
+          </p>
+          <ol class="static-steps">
+            <li>
+              Start the included zero-dependency throttling server:<br>
+              <code class="cmd-block">node shader-cache-lab/server.mjs</code>
+              and open <code>http://127.0.0.1:3477</code>.
+            </li>
+            <li>
+              Or open <strong>DevTools &rarr; Network</strong>, select <strong>Fast 3G / Slow 3G</strong> throttling, and keep <strong>&ldquo;Disable cache&rdquo; unchecked</strong>.
+            </li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <span class="panel-eyebrow">Asset &amp; Detector Config</span>
+            <h2 class="panel-title">Shader Size, Variant &amp; Thresholds</h2>
+          </div>
+        </div>
+
+        <div class="config-stack">
+          <div class="field-row-2">
+            <label class="field">
+              <span>Shader Complexity &amp; Size</span>
+              <select id="select-tier">
+                <option value="standard">Standard &mdash; 512 KB (32 stages)</option>
+                <option value="large" selected>Large &mdash; 1.5 MB (96 stages)</option>
+                <option value="massive">Massive &mdash; 3.0 MB (160 stages)</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Variant ID (Cache Key Salt)</span>
+              <div class="variant-input-wrap">
+                <input id="input-variant" type="number" min="1" max="99999" step="1" value="1">
+                <button id="btn-bump-inline" class="util-btn" type="button">+1</button>
+              </div>
+            </label>
+          </div>
+
+          <div class="field-row-2">
+            <label class="field">
+              <span>HTTP Hit Threshold (ms)</span>
+              <input id="input-http-thresh" type="number" min="5" max="30000" step="5" value="250">
+            </label>
+
+            <label class="field">
+              <span>GPU Compile Hit Threshold (ms)</span>
+              <input id="input-gpu-thresh" type="number" min="2" max="10000" step="1" value="250">
+            </label>
+          </div>
+
+          <p class="panel-note">
+            Any fetch faster than the HTTP threshold counts as an <strong>HTTP cache hit</strong>. Any fresh-context compile+link+draw faster than the GPU threshold counts as a <strong>GPU shader cache hit</strong>. Changing the Variant ID busts both URL and compiled GLSL cache keys simultaneously.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Probe History Table -->
+    <section class="panel" aria-label="Run History">
+      <div class="panel-header">
+        <div>
+          <span class="panel-eyebrow">Telemetry Ledger</span>
+          <h2 class="panel-title">Run History</h2>
+        </div>
+        <button id="btn-clear-log" class="util-btn" type="button">Clear Log</button>
+      </div>
+
+      <div class="table-wrap">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Action</th>
+              <th>Variant</th>
+              <th>Tier</th>
+              <th>Throttle</th>
+              <th class="num">Shader</th>
+              <th class="num">Texture</th>
+              <th class="num">GPU Compile</th>
+              <th class="num">Total</th>
+              <th>Timing Verdict</th>
+              <th>Ground Truth</th>
+            </tr>
+          </thead>
+          <tbody id="history-body">
+            <tr class="empty-row">
+              <td colspan="11">No runs recorded yet.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Technical Notes -->
+    <details class="notes-accordion">
+      <summary>How browser &amp; OS shader caching works (and verification tips)</summary>
+      <div class="notes-body">
+        <div class="notes-col">
+          <h3>Two distinct OS-backed caches</h3>
+          <p>
+            Sandboxed web pages cannot write directly into OS driver directories via raw file APIs. Instead, clicking <strong>Cache Texture &amp; Shader</strong> primes the two persistent OS disk caches browsers maintain automatically:
+          </p>
+          <ul>
+            <li>
+              <strong>Browser HTTP Disk Cache:</strong> Stores the fetched <code>.frag.glsl</code> source and <code>specimen-texture.png</code> on disk when served with <code>Cache-Control: public, max-age=86400, immutable</code>. The GLSL padding uses deterministic high-entropy tokens so gzip hosts cannot collapse a 1.5&nbsp;MB shader down to a few kilobytes.
+            </li>
+            <li>
+              <strong>Browser / OS GPU Shader Cache:</strong> When WebGL2 compiles, links, draws with a bound texture, and flushes via <code>gl.readPixels()</code>, ANGLE/Dawn and the OS GPU driver (Metal binary archive on macOS, DirectX/Vulkan pipeline cache on Windows/Linux) persist the compiled machine-code shader binary keyed by shader source, origin partition, and driver version.
+            </li>
+          </ul>
+        </div>
+        <div class="notes-col">
+          <h3>Recommended test sequence</h3>
+          <ol>
+            <li>Launch <code>node shader-cache-lab/server.mjs</code> (defaults to Simulated 4G: 1,500&nbsp;KB/s + 120&nbsp;ms RTT).</li>
+            <li>Keep DevTools <strong>&ldquo;Disable cache&rdquo; unchecked</strong>.</li>
+            <li>Click <strong>Calibrate Cold Baseline</strong> to auto-tune the HTTP and GPU thresholds for your machine (uses a separate disposable variant so Variant #1 stays cold).</li>
+            <li>Click <strong>Check If Cached</strong> on Variant #1 &rarr; observe <strong>UNCACHED &mdash; MISS</strong> (and notice that probing itself now warms the cache).</li>
+            <li>Click <strong>New Uncached Variant</strong> (#2), click <strong>Cache Texture &amp; Shader</strong>, click <strong>Reload Page</strong> (drops all JS &amp; renderer memory), then click <strong>Check If Cached</strong> &rarr; observe <strong>CACHED &mdash; FULL HIT</strong> with <code>+0</code> server requests.</li>
+          </ol>
+          <p class="notes-paths">
+            <strong>Typical Chromium OS cache folders (macOS):</strong><br>
+            <code>~/Library/Caches/Google/Chrome/Default/Cache/</code> (HTTP disk cache)<br>
+            <code>~/Library/Application Support/Google/Chrome/Default/GPUCache/</code> &amp; <code>GrShaderCache/</code>
+          </p>
+          <p class="notes-paths">
+            <strong>Privacy note:</strong> Because cache hits are distinguishable by timing alone, modern browsers partition both the HTTP disk cache and the GPU shader cache by top-level site to prevent cross-site tracking side channels.
+          </p>
+        </div>
+      </div>
+    </details>
+
+    <footer class="colophon">
+      <span>Zero external dependencies &middot; WebGL2 + Vanilla JS</span>
+      <span>CLI override: <code>THROTTLE_KBPS=250 THROTTLE_LATENCY_MS=180 node server.mjs</code></span>
+    </footer>
+  </main>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

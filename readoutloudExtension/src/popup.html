@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://huggingface.co https://*.hf.co https://*.huggingface.co; object-src 'none';" />
+  <title>Read Out Loud</title>
+  <link rel="stylesheet" href="./popup.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Organic Header -->
+    <header class="app-header">
+      <div class="brand-row">
+        <div class="brand-logo" aria-hidden="true">
+          <span class="logo-wave w1"></span>
+          <span class="logo-wave w2"></span>
+          <span class="logo-wave w3"></span>
+        </div>
+        <div class="brand-titles">
+          <h1>Read Out Loud</h1>
+          <span id="header-voice-summary" class="voice-summary-pill">Heart • 1.00x</span>
+        </div>
+      </div>
+
+      <button
+        id="btn-toggle-settings"
+        class="btn-settings-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="settings-drawer"
+        title="Open voice and reading settings"
+      >
+        <span id="settings-toggle-label">Settings</span>
+        <span class="settings-chevron" aria-hidden="true">▾</span>
+      </button>
+    </header>
+
+    <!-- Slide-Down / Slide-Up Settings Screen -->
+    <section id="settings-drawer" class="settings-drawer" aria-hidden="true">
+      <div class="settings-drawer-inner">
+        <!-- Voice Picker -->
+        <div class="settings-group">
+          <div class="control-label-row">
+            <label for="select-voice">Voice</label>
+            <button id="btn-preview-voice" class="btn-link" type="button">Preview Voice ♪</button>
+          </div>
+          <div class="filter-bar" id="voice-category-bar">
+            <button type="button" class="filter-pill active" data-category="all">All</button>
+            <button type="button" class="filter-pill" data-category="us-female">US Female</button>
+            <button type="button" class="filter-pill" data-category="us-male">US Male</button>
+            <button type="button" class="filter-pill" data-category="uk-female">UK Female</button>
+            <button type="button" class="filter-pill" data-category="uk-male">UK Male</button>
+            <button type="button" class="filter-pill" data-category="multilingual">World</button>
+          </div>
+          <select id="select-voice" class="select-input"></select>
+          <p id="voice-description" class="control-hint">Warm, natural &amp; expressive</p>
+        </div>
+
+        <!-- Speed, Volume, and Sentence Pause Sliders -->
+        <div class="sliders-grid">
+          <div class="control-group compact">
+            <div class="control-label-row">
+              <label for="slider-speed">Reading Speed</label>
+              <span id="label-speed" class="value-badge">1.00x</span>
+            </div>
+            <input type="range" id="slider-speed" min="0.5" max="2.0" step="0.05" value="1.0" />
+          </div>
+
+          <div class="control-group compact">
+            <div class="control-label-row">
+              <label for="slider-volume">Volume</label>
+              <span id="label-volume" class="value-badge">100%</span>
+            </div>
+            <input type="range" id="slider-volume" min="0.1" max="1.5" step="0.05" value="1.0" />
+          </div>
+
+          <div class="control-group compact">
+            <div class="control-label-row">
+              <label for="slider-pause">Pause Between Sentences</label>
+              <span id="label-pause" class="value-badge">180 ms</span>
+            </div>
+            <input type="range" id="slider-pause" min="0" max="800" step="20" value="180" />
+          </div>
+        </div>
+
+        <!-- Voice Blend -->
+        <div class="blender-card">
+          <div class="checkbox-row">
+            <input type="checkbox" id="check-blend" />
+            <label for="check-blend">
+              <strong>Blend Two Voices</strong>
+              <span class="sub-label">Mix two voices into a custom reading tone</span>
+            </label>
+          </div>
+          <div id="blend-controls" class="blend-controls hidden">
+            <div class="control-group compact">
+              <label for="select-secondary-voice">Second Voice</label>
+              <select id="select-secondary-voice" class="select-input"></select>
+            </div>
+            <div class="control-group compact">
+              <div class="control-label-row">
+                <label for="slider-blend">Mix Balance</label>
+                <span id="label-blend-ratio" class="value-badge">70% / 30%</span>
+              </div>
+              <input type="range" id="slider-blend" min="0.1" max="0.9" step="0.05" value="0.7" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Extra Options & Actions -->
+        <div class="settings-extras">
+          <div class="checkbox-row">
+            <input type="checkbox" id="check-floating-player" checked />
+            <label for="check-floating-player">
+              Show mini player on page when reading from right-click menu
+            </label>
+          </div>
+
+          <div class="settings-row-two">
+            <div class="control-group compact">
+              <label for="select-dtype">Voice Quality</label>
+              <select id="select-dtype" class="select-input">
+                <option value="fp32">Studio Quality (Best)</option>
+                <option value="fp16">High Quality (Fast)</option>
+                <option value="q8">Balanced Quality</option>
+                <option value="q4">Compact Download</option>
+              </select>
+            </div>
+            <div class="control-group compact">
+              <label for="select-device">Audio Engine</label>
+              <select id="select-device" class="select-input">
+                <option value="webgpu">Hardware Accelerated</option>
+                <option value="wasm">Standard CPU</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="settings-actions-row">
+            <button id="btn-export-wav" class="btn-secondary" type="button" disabled>
+              Save Audio (.wav)
+            </button>
+            <button id="btn-preload-model" class="btn-secondary" type="button">
+              Save Voice Offline
+            </button>
+            <button id="btn-clear-cache" class="btn-subtle" type="button" title="Clear offline voice data">
+              Reset Offline Data
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- First-Time Voice Download Banner (only shown while downloading) -->
+    <section id="download-banner" class="download-banner hidden" aria-live="polite">
+      <div class="download-header">
+        <span id="download-title" class="download-title">Preparing voice for offline reading...</span>
+        <span id="download-percent" class="download-percent">0%</span>
+      </div>
+      <div class="progress-track">
+        <div id="download-fill" class="progress-fill"></div>
+      </div>
+      <div class="download-meta">
+        <span id="download-bytes">Saved in browser storage after first download</span>
+      </div>
+    </section>
+
+    <!-- Gentle Status Toast -->
+    <div id="status-banner" class="status-banner hidden" role="status"></div>
+
+    <!-- Main Reading Area -->
+    <main class="reader-main">
+      <!-- Text Box & Source / Stop & Clear Bar -->
+      <section class="studio-section">
+        <div class="studio-toolbar">
+          <div class="toolbar-actions">
+            <button id="btn-grab-selection" class="btn-chip" type="button" title="Use highlighted text from the current page">
+              Selection
+            </button>
+            <button id="btn-grab-article" class="btn-chip" type="button" title="Extract article from the current page">
+              Page Article
+            </button>
+            <button id="btn-sample-text" class="btn-chip" type="button" title="Load sample passage">
+              Sample
+            </button>
+          </div>
+          <button
+            id="btn-clear-text"
+            class="btn-stop-clear"
+            type="button"
+            title="Stop reading and clear text"
+          >
+            Stop &amp; Clear
+          </button>
+        </div>
+
+        <label for="text-input" class="sr-only">Text to read out loud</label>
+        <textarea
+          id="text-input"
+          class="text-input"
+          rows="4"
+          placeholder="Paste or type text here, or select text on any page..."
+        ></textarea>
+      </section>
+
+      <!-- Primary Start / Pause Button & Sentence Movement -->
+      <section class="transport-bar">
+        <button id="btn-prev" class="btn-sentence-nav" type="button" title="Previous Sentence" disabled>
+          <span aria-hidden="true">◀</span>
+          <span class="sr-only">Previous Sentence</span>
+        </button>
+
+        <button id="btn-play-pause" class="btn-primary-play" type="button">
+          <span id="btn-play-icon" class="play-icon" aria-hidden="true">▶</span>
+          <span id="btn-play-label">Start Reading</span>
+        </button>
+
+        <button id="btn-next" class="btn-sentence-nav" type="button" title="Next Sentence" disabled>
+          <span aria-hidden="true">▶</span>
+          <span class="sr-only">Next Sentence</span>
+        </button>
+      </section>
+
+      <!-- Sentences & Readiness Status -->
+      <section id="sentence-queue-wrap" class="sentence-queue-wrap">
+        <div class="queue-header">
+          <span id="queue-title" class="queue-title">Sentences</span>
+          <span id="queue-counter" class="queue-counter">0 sentences</span>
+        </div>
+        <div id="sentence-queue-list" class="sentence-queue-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "dodecahedron-vertex-object",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mathematical 3D generator and Three.js visualizer for symmetric warped-cube vertex objects fitting a regular dodecahedron",
+  "scripts": {
+    "start": "node server.mjs",
+    "test:math": "node verify-geometry.mjs"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  }
+}

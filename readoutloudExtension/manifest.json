@@ -1,0 +1,78 @@
+{
+  "manifest_version": 3,
+  "name": "VoxGPU — WebGPU Neural AI Read Out Loud",
+  "short_name": "VoxGPU TTS",
+  "version": "1.0.0",
+  "description": "Ultra-natural client-side AI text-to-speech powered by Kokoro-82M v1.0, Transformers.js, and WebGPU with persistent model caching.",
+  "permissions": [
+    "contextMenus",
+    "storage",
+    "unlimitedStorage",
+    "offscreen",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://huggingface.co/*",
+    "https://*.hf.co/*",
+    "https://*.huggingface.co/*"
+  ],
+  "background": {
+    "service_worker": "dist/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "VoxGPU — Neural WebGPU Read Out Loud",
+    "default_popup": "dist/popup.html",
+    "default_icon": {
+      "16": "dist/icons/icon16.png",
+      "32": "dist/icons/icon32.png",
+      "48": "dist/icons/icon48.png",
+      "128": "dist/icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "dist/icons/icon16.png",
+    "32": "dist/icons/icon32.png",
+    "48": "dist/icons/icon48.png",
+    "128": "dist/icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "dist/content.js"
+      ],
+      "css": [
+        "dist/content.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "read-selection-out-loud": {
+      "suggested_key": {
+        "default": "Alt+Shift+R",
+        "mac": "Alt+Shift+R"
+      },
+      "description": "Read selected text out loud with VoxGPU AI"
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "dist/ort/*",
+        "dist/voices/*",
+        "dist/icons/*"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
+}

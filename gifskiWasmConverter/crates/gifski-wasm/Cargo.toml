@@ -1,0 +1,37 @@
+[package]
+name = "gifski-wasm-core"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+description = "Standalone WebAssembly port of gifski (pngquant-based high-quality GIF encoder) with streaming O(1)-memory encoding"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gif = { version = "0.14.2", default-features = false, features = ["std", "raii_no_panic"] }
+gif-dispose = "6.0"
+imagequant = { version = "4.4.1", default-features = false }
+imgref = "1.12.2"
+loop9 = "0.1.5"
+quick-error = "2.0.1"
+resize = { version = "0.8.9", default-features = false }
+rgb = { version = "0.8.53", default-features = false, features = ["bytemuck"] }
+wasm-bindgen = "0.2"
+console_error_panic_hook = { version = "0.1.7", optional = true }
+
+[features]
+default = ["gifsicle", "console_error_panic_hook"]
+gifsicle = []
+
+[profile.release]
+panic = "abort"
+lto = true
+codegen-units = 1
+opt-level = 3
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["-O3", "--enable-bulk-memory", "--enable-nontrapping-float-to-int", "--enable-sign-ext", "--enable-mutable-globals"]
+
+[package.metadata.wasm-pack.profile.dev]
+wasm-opt = false

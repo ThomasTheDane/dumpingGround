@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Convert videos to high-quality animated GIFs locally in your browser using a standalone WebAssembly port of gifski.">
+  <meta name="theme-color" content="#f2ede2">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <title>gifski — Video to GIF Studio</title>
+  <link rel="stylesheet" href="/src/styles/main.css">
+</head>
+<body>
+  <div class="paper-grain" aria-hidden="true"></div>
+
+  <div class="page-shell">
+    <header class="site-header">
+      <div class="brand-lockup">
+        <h1 class="brand-title">gifski</h1>
+        <span class="brand-tag">WebAssembly</span>
+      </div>
+      <p class="brand-subtitle">
+        Convert a video into a crisp, high-color animated GIF — encoded locally in your browser with zero uploads.
+      </p>
+    </header>
+
+    <main class="paper-sheet" id="studio-main">
+      <!-- Accessible live error banner -->
+      <div id="error-banner" class="error-banner" role="alert" hidden>
+        <svg class="error-icon" aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none">
+          <circle cx="10" cy="10" r="8.25" stroke="currentColor" stroke-width="1.5" />
+          <path d="M10 6.2v4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          <circle cx="10" cy="13.6" r="0.9" fill="currentColor" />
+        </svg>
+        <p id="error-text" class="error-text"></p>
+      </div>
+
+      <input
+        id="video-input"
+        class="visually-hidden"
+        type="file"
+        accept="video/mp4,video/webm,video/quicktime,video/ogg,video/*"
+      >
+
+      <!-- Step 1: Upload dropzone (visible when no video is loaded) -->
+      <section id="upload-section" class="upload-section">
+        <h2 class="visually-hidden">Upload video</h2>
+        <label id="dropzone" class="dropzone" for="video-input">
+          <span class="dropzone-glyph" aria-hidden="true">
+            <svg viewBox="0 0 40 40" width="36" height="36" fill="none">
+              <rect x="4" y="8" width="32" height="24" rx="3" stroke="currentColor" stroke-width="1.5" />
+              <path d="M16.5 15.2L25.5 20L16.5 24.8V15.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span class="dropzone-title">Drop a video here, or click to choose</span>
+          <span class="dropzone-hint">MP4, WebM, MOV — processed privately on your device</span>
+        </label>
+      </section>
+
+      <!-- Step 2: Workspace (visible once a video is loaded) -->
+      <section id="workspace-section" class="workspace-section" hidden>
+        <div class="workspace-bar">
+          <div class="file-summary">
+            <span id="file-name" class="file-name"></span>
+            <span id="file-meta" class="file-meta"></span>
+          </div>
+          <button id="change-video-btn" type="button" class="btn btn-ghost">
+            Choose another video
+          </button>
+        </div>
+
+        <div class="workspace-grid">
+          <!-- Preview stage -->
+          <div class="preview-column">
+            <div class="stage-header">
+              <h2 id="stage-heading" class="section-heading">Preview</h2>
+              <div id="preview-toggle" class="segmented-toggle" role="group" aria-label="Preview mode" hidden>
+                <button id="show-source-btn" type="button" class="segment-btn" aria-pressed="false">
+                  Source video
+                </button>
+                <button id="show-gif-btn" type="button" class="segment-btn" aria-pressed="true">
+                  Generated GIF
+                </button>
+              </div>
+            </div>
+
+            <div class="media-frame">
+              <video
+                id="source-video"
+                class="media-element"
+                controls
+                muted
+                playsinline
+                preload="metadata"
+              ></video>
+              <img
+                id="result-gif"
+                class="media-element"
+                alt="Generated animated GIF preview"
+                hidden
+              >
+            </div>
+
+            <div class="stage-footer">
+              <p id="stage-caption" class="stage-caption"></p>
+              <button id="replay-gif-btn" type="button" class="btn btn-ghost btn-compact" hidden>
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="15" height="15" fill="none">
+                  <path d="M15.5 10a5.5 5.5 0 1 1-1.4-3.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                  <path d="M14.1 3.3V6.3H11.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span>Replay</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Controls & size estimate -->
+          <div class="controls-column">
+            <div class="estimate-card" id="estimate-card">
+              <div class="estimate-top">
+                <span id="estimate-label" class="estimate-label">Estimated GIF size</span>
+                <span id="estimate-badge" class="estimate-badge">Estimating…</span>
+              </div>
+              <div class="estimate-value-row">
+                <output id="estimate-size" class="estimate-size" for="width-slider fps-slider quality-slider loop-toggle">
+                  —
+                </output>
+                <span id="estimate-range" class="estimate-range"></span>
+              </div>
+              <p id="estimate-details" class="estimate-details"></p>
+              <p id="size-note" class="size-note" hidden></p>
+            </div>
+
+            <form id="settings-form" class="controls-form" novalidate>
+              <!-- Resolution -->
+              <div class="control-group">
+                <div class="control-header">
+                  <label class="control-label" for="width-slider">Resolution</label>
+                  <output id="width-output" class="control-value" for="width-slider">—</output>
+                </div>
+                <input
+                  id="width-slider"
+                  type="range"
+                  min="128"
+                  max="1280"
+                  step="2"
+                  value="480"
+                >
+                <div id="resolution-presets" class="preset-row" role="group" aria-label="Resolution presets"></div>
+              </div>
+
+              <!-- Frame rate -->
+              <div class="control-group">
+                <div class="control-header">
+                  <label class="control-label" for="fps-slider">Frame rate</label>
+                  <output id="fps-output" class="control-value" for="fps-slider">12 fps</output>
+                </div>
+                <input
+                  id="fps-slider"
+                  type="range"
+                  min="4"
+                  max="30"
+                  step="1"
+                  value="12"
+                >
+                <div class="range-ticks" aria-hidden="true">
+                  <span>4 fps</span>
+                  <span>15 fps</span>
+                  <span>30 fps</span>
+                </div>
+              </div>
+
+              <!-- Quality -->
+              <div class="control-group">
+                <div class="control-header">
+                  <label class="control-label" for="quality-slider">Quality</label>
+                  <output id="quality-output" class="control-value" for="quality-slider">85</output>
+                </div>
+                <input
+                  id="quality-slider"
+                  type="range"
+                  min="30"
+                  max="100"
+                  step="5"
+                  value="85"
+                >
+                <div class="range-ticks" aria-hidden="true">
+                  <span>Smaller</span>
+                  <span>Balanced</span>
+                  <span>Sharpest</span>
+                </div>
+              </div>
+
+              <!-- Loop -->
+              <div class="control-group control-group-toggle">
+                <label class="toggle-row" for="loop-toggle">
+                  <span class="toggle-copy">
+                    <span id="loop-label" class="control-label">Loop GIF</span>
+                    <span id="loop-status" class="toggle-hint">Loops continuously</span>
+                  </span>
+                  <input
+                    id="loop-toggle"
+                    type="checkbox"
+                    switch
+                    checked
+                    aria-labelledby="loop-label"
+                    aria-describedby="loop-status"
+                  >
+                </label>
+              </div>
+            </form>
+
+            <!-- Encoding progress -->
+            <div id="progress-panel" class="progress-panel" hidden>
+              <div class="progress-header">
+                <label id="progress-label" class="progress-label" for="encode-progress">
+                  Encoding frames…
+                </label>
+                <span id="progress-stat" class="progress-stat">0%</span>
+              </div>
+              <progress id="encode-progress" max="100" value="0"></progress>
+              <p id="progress-detail" class="progress-detail"></p>
+            </div>
+
+            <!-- Primary actions -->
+            <div class="action-row">
+              <button id="convert-btn" type="button" class="btn btn-primary">
+                Convert to GIF
+              </button>
+              <button id="cancel-btn" type="button" class="btn btn-secondary" hidden>
+                Cancel
+              </button>
+              <a id="download-btn" class="btn btn-primary" download="animation.gif" hidden>
+                <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none">
+                  <path d="M10 3.5V12.5M10 12.5L6.5 9M10 12.5L13.5 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M4 15.5H16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                </svg>
+                <span>Download GIF</span>
+              </a>
+              <button id="reconvert-btn" type="button" class="btn btn-secondary" hidden>
+                Re-convert
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        Powered by a standalone WebAssembly build of
+        <a href="https://gif.ski/" target="_blank" rel="noopener noreferrer">gifski</a>
+        (pngquant cross-frame palettes &amp; lossy LZW). Everything stays on your machine.
+      </p>
+    </footer>
+  </div>
+
+  <!-- Centralized polite announcer for screen readers -->
+  <div id="status-announcer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

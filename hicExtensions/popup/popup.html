@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTML-in-Canvas WebGPU Effects</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="popup-shell">
+    <header class="popup-header">
+      <div class="brand-row">
+        <img src="../icons/icon-48.png" alt="" width="28" height="28" class="brand-icon" />
+        <div>
+          <h1 class="brand-title">HTML-in-Canvas FX</h1>
+          <p class="brand-subtitle">Live DOM → WebGPU Texture Shaders</p>
+        </div>
+      </div>
+      <button id="btn-disable-all" type="button" class="btn-reset" title="Turn off all active effects">
+        Reset All
+      </button>
+    </header>
+
+    <section class="status-bar" aria-label="Browser and Page Capabilities">
+      <div class="status-pill" id="pill-webgpu">
+        <span class="status-dot" id="dot-webgpu"></span>
+        <span id="label-webgpu">WebGPU: Checking…</span>
+      </div>
+      <div class="status-pill" id="pill-hic">
+        <span class="status-dot" id="dot-hic"></span>
+        <span id="label-hic">HTML-in-Canvas: Checking…</span>
+      </div>
+      <div class="status-pill" id="pill-buttons">
+        <span id="label-buttons">0 buttons</span>
+      </div>
+    </section>
+
+    <main class="effects-list">
+      <!-- Effect 1: Bubble -->
+      <article class="effect-card" id="card-bubble">
+        <div class="effect-top">
+          <div class="effect-info">
+            <div class="effect-title-row">
+              <span class="effect-badge badge-bubble">Bubble</span>
+              <h2 class="effect-name">Metaball Droplet</h2>
+              <span class="effect-paused-pill" id="paused-bubble" hidden>Disabled (Cross-Origin)</span>
+            </div>
+            <p class="effect-desc">
+              Glassy cursor droplet trailing metaballs that refract the live DOM with dispersion &amp; iridescence.
+            </p>
+          </div>
+          <label class="switch-label" for="toggle-bubble" aria-label="Toggle Bubble Effect">
+            <input type="checkbox" id="toggle-bubble" switch class="switch-input" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+        <div class="effect-controls">
+          <label class="control-row" for="range-bubble-size">
+            <span>Droplet Size</span>
+            <input type="range" id="range-bubble-size" min="16" max="60" step="2" value="30" />
+            <output id="out-bubble-size" for="range-bubble-size">30px</output>
+          </label>
+          <label class="control-row" for="range-bubble-refraction">
+            <span>Refraction Depth</span>
+            <input type="range" id="range-bubble-refraction" min="20" max="140" step="5" value="80" />
+            <output id="out-bubble-refraction" for="range-bubble-refraction">80</output>
+          </label>
+        </div>
+      </article>
+
+      <!-- Effect 2: Set Buttons on Fire (FlameWrap) -->
+      <article class="effect-card" id="card-flame">
+        <div class="effect-top">
+          <div class="effect-info">
+            <div class="effect-title-row">
+              <span class="effect-badge badge-flame">FlameWrap</span>
+              <h2 class="effect-name">Set Buttons on Fire</h2>
+              <span class="effect-paused-pill" id="paused-flame" hidden>Disabled (Cross-Origin)</span>
+            </div>
+            <p class="effect-desc">
+              Finds <code>&lt;button&gt;</code> elements in the DOM and wraps them in rising flames, sparks &amp; heat shimmer.
+            </p>
+          </div>
+          <label class="switch-label" for="toggle-flame" aria-label="Toggle Set Buttons on Fire">
+            <input type="checkbox" id="toggle-flame" switch class="switch-input" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+        <div class="effect-controls">
+          <div class="control-row">
+            <span>Flame Palette</span>
+            <div class="preset-group" role="group" aria-label="Flame color palette">
+              <button type="button" class="preset-btn active" data-preset="fire">Fire</button>
+              <button type="button" class="preset-btn" data-preset="plasma">Plasma</button>
+              <button type="button" class="preset-btn" data-preset="wildfire">Wildfire</button>
+              <button type="button" class="preset-btn" data-preset="arcane">Arcane</button>
+            </div>
+          </div>
+          <label class="control-row" for="range-flame-height">
+            <span>Flame Reach</span>
+            <input type="range" id="range-flame-height" min="36" max="130" step="4" value="68" />
+            <output id="out-flame-height" for="range-flame-height">68px</output>
+          </label>
+        </div>
+      </article>
+
+      <!-- Effect 3: Frost -->
+      <article class="effect-card" id="card-frost">
+        <div class="effect-top">
+          <div class="effect-info">
+            <div class="effect-title-row">
+              <span class="effect-badge badge-frost">Frost</span>
+              <h2 class="effect-name">Frozen Ice Pane</h2>
+              <span class="effect-paused-pill" id="paused-frost" hidden>Disabled (Cross-Origin)</span>
+            </div>
+            <p class="effect-desc">
+              Freezes the live page in crystal ice with normal-map refraction. Hovering melts a hole that refreezes.
+            </p>
+          </div>
+          <label class="switch-label" for="toggle-frost" aria-label="Toggle Frost Effect">
+            <input type="checkbox" id="toggle-frost" switch class="switch-input" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+        <div class="effect-controls">
+          <label class="control-row" for="range-frost-opacity">
+            <span>Ice Density</span>
+            <input type="range" id="range-frost-opacity" min="0.25" max="0.95" step="0.05" value="0.65" />
+            <output id="out-frost-opacity" for="range-frost-opacity">65%</output>
+          </label>
+          <div class="control-row">
+            <span>Quick Action</span>
+            <button type="button" id="btn-melt-burst" class="action-mini-btn">
+              Melt Center Spot
+            </button>
+          </div>
+        </div>
+      </article>
+    </main>
+
+    <footer class="popup-footer">
+      <label class="mode-row" for="select-capture-mode">
+        <span>DOM Texture Pipeline:</span>
+        <select id="select-capture-mode" class="mode-select">
+          <option value="auto">Auto (HTML-in-Canvas + Fallback)</option>
+          <option value="native">Force Native HTML-in-Canvas</option>
+          <option value="mirror">Non-Intrusive Live DOM Mirror</option>
+        </select>
+      </label>
+      <p class="flag-hint" id="flag-hint">
+        Tip: Enable <code>chrome://flags/#canvas-draw-element</code> for native zero-copy <code>content="drawable"</code> capture.
+      </p>
+
+      <!-- Cross-Origin Content Warning & Override Toggle at Bottom of Popup Menu -->
+      <aside
+        class="cross-origin-warning"
+        id="cross-origin-warning"
+        role="status"
+        aria-live="polite"
+        hidden
+      >
+        <div class="co-warning-header">
+          <span class="co-warning-icon" aria-hidden="true">⚠</span>
+          <strong class="co-warning-title" id="cross-origin-title">
+            Disabled due to Cross-Origin Content
+          </strong>
+        </div>
+        <p class="co-warning-text" id="cross-origin-reason">
+          HTML-in-Canvas cannot render cross-origin content being shown on this page. Extension effects were disabled and the page is shown as normal so everything works.
+        </p>
+        <p class="co-warning-items" id="cross-origin-items" hidden></p>
+        <div class="co-override-row">
+          <label class="co-override-label" for="toggle-allow-cross-origin">
+            Enable it anyways
+          </label>
+          <label
+            class="switch-label"
+            for="toggle-allow-cross-origin"
+            aria-label="Enable extension effects anyways on pages with cross-origin content"
+          >
+            <input
+              type="checkbox"
+              id="toggle-allow-cross-origin"
+              switch
+              class="switch-input"
+            />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+      </aside>
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

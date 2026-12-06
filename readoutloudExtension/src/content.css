@@ -1,0 +1,9 @@
+/* Host container reset for VoxGPU Shadow DOM floating controller */
+#voxgpu-floating-root {
+  all: initial;
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 2147483646;
+  pointer-events: none;
+}

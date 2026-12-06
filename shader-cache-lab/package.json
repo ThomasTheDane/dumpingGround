@@ -1,0 +1,17 @@
+{
+  "name": "shader-cache-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local & static test harness for measuring browser HTTP disk caching and OS/GPU compiled shader caching via timing probes.",
+  "scripts": {
+    "start": "node server.mjs",
+    "start:fast3g": "THROTTLE_KBPS=250 THROTTLE_LATENCY_MS=180 node server.mjs",
+    "start:slow3g": "THROTTLE_KBPS=64 THROTTLE_LATENCY_MS=400 node server.mjs",
+    "start:unthrottled": "THROTTLE_KBPS=0 THROTTLE_LATENCY_MS=0 node server.mjs",
+    "generate-assets": "node scripts/generate-assets.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

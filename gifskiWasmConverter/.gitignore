@@ -1,0 +1,6 @@
+node_modules/
+# dist/ is kept tracked so the built app is directly hostable on GitHub Pages
+crates/gifski-wasm/target/
+src/wasm/
+.DS_Store
+*.log
