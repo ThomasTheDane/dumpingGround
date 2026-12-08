@@ -3,6 +3,8 @@ import { AdventCalendarScene } from './calendar/adventCalendarScene';
 import { AdventDayConfig, VALID_DAY_SET } from './calendar/calendarConfig';
 import { FlamePuzzleWorld } from './worlds/flamePuzzle/flamePuzzleWorld';
 import { FijiJungleWorld } from './worlds/fijiJungle/fijiJungleWorld';
+import { FootBalanceWorld } from './worlds/footBalance/footBalanceWorld';
+import { WordStackWorld } from './worlds/wordStack/wordStackWorld';
 import { PortalWorld } from './worlds/types';
 import { SoundEngine } from './audio/soundEngine';
 import { HudController } from './ui/hud';
@@ -82,8 +84,10 @@ function bootstrap(): void {
   // Offscreen render targets holding each live 3D world rendered from its portal's perspective
   const portalRTs = new Map<number, THREE.WebGLRenderTarget>([
     [1, makePortalRT(false)],
-    // HalfFloat preserves sunlit Preetham sky highlights cleanly inside the Day 3 portal window
-    [3, makePortalRT(supportsHalfFloatRT)],
+    [3, makePortalRT(false)],
+    // HalfFloat preserves sunlit Preetham sky highlights cleanly inside the Day 5 & Day 7 portal windows
+    [5, makePortalRT(supportsHalfFloatRT)],
+    [7, makePortalRT(supportsHalfFloatRT)],
   ]);
 
   // Dedicated camera used exclusively to render live 3D worlds inside their recessed portal windows
@@ -129,7 +133,7 @@ function bootstrap(): void {
     onToast: (msg) => hud?.showToast(msg),
   });
 
-  // Day 3: Sunlit Fiji Jungle (First-person 3D foraging adventure)
+  // Day 7: Sunlit Fiji Jungle (First-person 3D foraging adventure)
   const fijiWorld = new FijiJungleWorld(aspect, renderer, sound, {
     onCursorChange: setCanvasCursor,
     onVegetablesChange: (items) => hud?.updateJungleVegetables(items),
@@ -137,7 +141,7 @@ function bootstrap(): void {
     onPointerLockStateChange: (locked) => hud?.setJunglePointerLocked(locked),
     onCompleted: () => {
       window.setTimeout(() => {
-        if (mode === 'world' && activeWorldDay === 3) {
+        if (mode === 'world' && activeWorldDay === 7) {
           hud.showJungleRevealCard();
         }
       }, 650);
@@ -145,10 +149,56 @@ function bootstrap(): void {
     onToast: (msg) => hud?.showToast(msg),
   });
 
-  // Modular world registry — future odd days (5, 7, ...) can drop cleanly right in here!
+  // Day 5: Survivor Foot-Balance Beam Relay (2-Player realistic 3D coastal balance challenge)
+  const balanceWorld = new FootBalanceWorld(aspect, renderer, sound, {
+    onCursorChange: setCanvasCursor,
+    onStateChange: (snap) => hud?.updateBalanceState(snap),
+    onMissionAccomplished: () => {
+      if (mode === 'world' && activeWorldDay === 5) {
+        hud.showBalanceMilestone();
+      }
+    },
+    onRoundFailed: (elapsed, bestTime) => {
+      if (mode === 'world' && activeWorldDay === 5) {
+        hud.showBalanceFailCard(elapsed, bestTime);
+      }
+    },
+    onPrizeUnlocked: (elapsed, bestTime) => {
+      if (mode === 'world' && activeWorldDay === 5) {
+        hud.showBalancePrizeCard(elapsed, bestTime);
+      }
+    },
+    onToast: (msg) => hud?.showToast(msg),
+  });
+
+  // Day 3: 3D Word Tower Stacking Stage ("Silo", "Traitors", "TedLasso")
+  const wordStackWorld = new WordStackWorld(aspect, renderer, sound, {
+    onCursorChange: setCanvasCursor,
+    onStateChange: (snap) => hud?.updateStackState(snap),
+    onWordCompleted: (word, _idx, isFinal) => {
+      if (mode === 'world' && activeWorldDay === 3) {
+        hud.showStackWordComplete(word, isFinal);
+      }
+    },
+    onTowerToppled: (_word, reason) => {
+      if (mode === 'world' && activeWorldDay === 3) {
+        hud.showToast(reason, 2200);
+      }
+    },
+    onAllWordsCompleted: () => {
+      if (mode === 'world' && activeWorldDay === 3) {
+        hud.showStackVictoryCard();
+      }
+    },
+    onToast: (msg) => hud?.showToast(msg),
+  });
+
+  // Modular world registry — future odd days (9, 11, ...) can drop cleanly right in here!
   const worldRegistry = new Map<number, PortalWorld>([
     [1, flameWorld],
-    [3, fijiWorld],
+    [3, wordStackWorld],
+    [5, balanceWorld],
+    [7, fijiWorld],
   ]);
 
   const beginEnterWorld = (day: number, delaySeconds: number) => {
@@ -234,6 +284,22 @@ function bootstrap(): void {
       hud.showToast('Returned to the sunlit glade');
     },
     onJungleResetGame: () => fijiWorld.resetGame(),
+    onBalanceStart: () => balanceWorld.startChallenge(),
+    onBalanceReset: () => balanceWorld.resetRound(false),
+    onBalanceResetView: () => {
+      balanceWorld.resetCameraView();
+      hud.showToast('Camera view reset');
+    },
+    onStackPickBlock: (blockId) => wordStackWorld.pickBlockById(blockId),
+    onStackUndoDescramble: () => wordStackWorld.undoLastDescramble(),
+    onStackClearDescramble: () => wordStackWorld.clearDescramble(),
+    onStackDrop: () => wordStackWorld.dropActiveBlock(),
+    onStackRestartWord: () => wordStackWorld.restartCurrentWord(),
+    onStackRestartAll: () => wordStackWorld.restartAllWords(),
+    onStackResetView: () => {
+      wordStackWorld.resetCameraView();
+      hud.showToast('Camera view reset');
+    },
     onDismissPreview: () => {
       mysteryFocusDay = null;
     },
@@ -248,6 +314,8 @@ function bootstrap(): void {
   const initProg = flameWorld.getProgress();
   hud.updateProgress(initProg.placed, initProg.total);
   hud.updateJungleVegetables(fijiWorld.getVegetableStatuses());
+  hud.updateBalanceState(balanceWorld.getSnapshot());
+  hud.updateStackState(wordStackWorld.getSnapshot());
   hud.setMode('calendar');
 
   calendarScene.resize(window.innerWidth, window.innerHeight, dpr);
@@ -382,8 +450,8 @@ function bootstrap(): void {
     portalPreviewCam.updateProjectionMatrix();
 
     // Subtle parallax shift so tilting/peeking past a torn flap reveals genuine 3D depth inside!
-    const parScaleX = day === 3 ? 0.22 : 0.34;
-    const parScaleY = day === 3 ? 0.16 : 0.28;
+    const parScaleX = day === 7 ? 0.22 : day === 5 ? 0.26 : day === 3 ? 0.28 : 0.34;
+    const parScaleY = day === 7 ? 0.16 : day === 5 ? 0.18 : day === 3 ? 0.2 : 0.28;
     portalPreviewCam.position
       .copy(anchor.position)
       .addScaledVector(tmpRightDir, dx * parScaleX)
@@ -424,7 +492,14 @@ function bootstrap(): void {
     const targetAnchor = targetWorld.getPortalAnchorPose();
     const targetFov = targetWorld.getDefaultFov?.() ?? 42;
     const targetExposure = targetWorld.getToneMappingExposure?.() ?? CALENDAR_EXPOSURE;
-    const flashTheme = activeWorldDay === 3 ? 'jungle' : 'ember';
+    const flashTheme =
+      activeWorldDay === 7
+        ? 'jungle'
+        : activeWorldDay === 5
+          ? 'sunset'
+          : activeWorldDay === 3
+            ? 'cinema'
+            : 'ember';
 
     if (mode === 'calendar') {
       renderer.toneMappingExposure = CALENDAR_EXPOSURE;
@@ -524,12 +599,24 @@ function bootstrap(): void {
         if (activeWorldDay === 1) {
           flameWorld.resetCameraView();
         } else if (activeWorldDay === 3) {
+          wordStackWorld.resetCameraView();
+        } else if (activeWorldDay === 5) {
+          balanceWorld.resetCameraView();
+        } else if (activeWorldDay === 7) {
           fijiWorld.resetPlayerToSpawn();
         }
         targetWorld.onEnterWorld?.();
         targetWorld.setInteractive(true);
         mode = 'world';
-        hud.setMode(activeWorldDay === 3 ? 'jungle' : 'puzzle');
+        hud.setMode(
+          activeWorldDay === 7
+            ? 'jungle'
+            : activeWorldDay === 5
+              ? 'balance'
+              : activeWorldDay === 3
+                ? 'stack'
+                : 'puzzle',
+        );
       }
       return;
     }

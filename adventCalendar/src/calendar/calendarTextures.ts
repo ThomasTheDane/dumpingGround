@@ -178,6 +178,74 @@ function drawMotif(
       ctx.fill();
       break;
     }
+    case 'balance': {
+      // Survivor Foot-Balance Beam emblem: narrow horizontal rail, balanced center sphere & sunset waves
+      ctx.beginPath();
+      ctx.moveTo(-40, 6);
+      ctx.lineTo(40, 6);
+      ctx.moveTo(-36, 12);
+      ctx.lineTo(36, 12);
+      ctx.stroke();
+
+      // Two outer standing beam supports
+      ctx.beginPath();
+      ctx.moveTo(-36, 12);
+      ctx.lineTo(-36, 36);
+      ctx.moveTo(36, 12);
+      ctx.lineTo(36, 36);
+      ctx.moveTo(-44, 36);
+      ctx.lineTo(-28, 36);
+      ctx.moveTo(28, 36);
+      ctx.lineTo(44, 36);
+      ctx.stroke();
+
+      // Balanced Survivor challenge sphere perched at center
+      ctx.beginPath();
+      ctx.arc(0, -10, 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = highlight ? 0.25 : 0.14;
+      ctx.fill();
+      ctx.globalAlpha = highlight ? 0.6 : 0.3;
+
+      // Subtle horizon sunset halo & rays above the balanced ball
+      ctx.beginPath();
+      ctx.arc(0, -10, 26, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+      for (const a of [-0.65, 0, 0.65]) {
+        ctx.beginPath();
+        ctx.moveTo(Math.sin(a) * 31, -10 - Math.cos(a) * 31);
+        ctx.lineTo(Math.sin(a) * 39, -10 - Math.cos(a) * 39);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'blocks': {
+      // Three stacked wooden letter blocks slightly staggered on a stage pedestal
+      ctx.beginPath();
+      ctx.moveTo(-36, 36);
+      ctx.lineTo(36, 36);
+      ctx.moveTo(-28, 42);
+      ctx.lineTo(28, 42);
+      ctx.stroke();
+
+      const boxes: ReadonlyArray<readonly [number, number, number, number]> = [
+        [-22, 12, 44, 22],
+        [-18, -12, 40, 22],
+        [-21, -36, 38, 22],
+      ];
+      for (const [bx, by, bw, bh] of boxes) {
+        ctx.strokeRect(bx, by, bw, bh);
+        ctx.globalAlpha = highlight ? 0.16 : 0.08;
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.globalAlpha = highlight ? 0.55 : 0.28;
+      }
+      // Subtle crane line dropping toward top block
+      ctx.beginPath();
+      ctx.moveTo(-2, -48);
+      ctx.lineTo(-2, -36);
+      ctx.stroke();
+      break;
+    }
     case 'compass': {
       ctx.beginPath();
       ctx.arc(0, 0, 36, 0, Math.PI * 2);
@@ -630,17 +698,7 @@ export function createFlapFrontTexture(cfg: AdventDayConfig): THREE.CanvasTextur
   ctx.shadowBlur = 12;
   ctx.shadowOffsetY = 5;
   ctx.fillStyle = foilGrad;
-  ctx.fillText(String(cfg.day), w * 0.5, h * 0.53);
-  ctx.restore();
-
-  // Bottom whisper label
-  ctx.save();
-  ctx.globalAlpha = cfg.hasWorld ? 0.92 : 0.56;
-  ctx.font = cfg.hasWorld
-    ? '600 18px "Avenir Next", sans-serif'
-    : '500 14px "Avenir Next", sans-serif';
-  ctx.fillStyle = cfg.hasWorld ? '#ffe4a3' : cfg.cardAccent;
-  ctx.fillText(cfg.flapLabel ?? (cfg.hasWorld ? 'ENTER PORTAL' : 'PEEL TO PEEK'), w * 0.5, h * 0.81);
+  ctx.fillText(String(cfg.day), w * 0.5, h * 0.56);
   ctx.restore();
 
   // Left vertical crease score line (the paper hinge!)

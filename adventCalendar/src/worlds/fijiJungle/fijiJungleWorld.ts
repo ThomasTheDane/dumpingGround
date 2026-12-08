@@ -49,13 +49,13 @@ const PICKUP_RANGE = 5.4;
 const DEFAULT_FOV = 58;
 
 /**
- * Day 3 Portal World: Sunlit Fiji Jungle — a realistic first-person 3D tropical valley
+ * Day 7 Portal World: Sunlit Fiji Jungle — a realistic first-person 3D tropical valley
  * with atmospheric Preetham sun lighting, volumetric god rays, wind-swaying grass & palms,
  * meandering turquoise creek, and 5 hidden vegetables tucked in bushes and tree nooks
  * for making vegetal potage!
  */
 export class FijiJungleWorld implements PortalWorld {
-  public readonly day = 3;
+  public readonly day = 7;
   public readonly title = 'Fiji Jungle';
   public readonly scene: THREE.Scene;
   public readonly camera: THREE.PerspectiveCamera;

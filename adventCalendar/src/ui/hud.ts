@@ -1,6 +1,8 @@
 import { AdventDayConfig } from '../calendar/calendarConfig';
 import { FlameColorwayId } from '../worlds/flamePuzzle/flameTextures';
 import { VegetableStatusItem } from '../worlds/fijiJungle/fijiJungleWorld';
+import { BalanceHudSnapshot } from '../worlds/footBalance/footBalanceWorld';
+import { StackHudSnapshot } from '../worlds/wordStack/wordStackWorld';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -33,7 +35,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-export type HudMode = 'calendar' | 'transition' | 'puzzle' | 'jungle';
+export type HudMode = 'calendar' | 'transition' | 'puzzle' | 'jungle' | 'balance' | 'stack';
 
 export interface HudCallbacks {
   onBackToCalendar: () => void;
@@ -48,6 +50,16 @@ export interface HudCallbacks {
   onJungleHint: () => void;
   onJungleResetView: () => void;
   onJungleResetGame: () => void;
+  onBalanceStart: () => void;
+  onBalanceReset: () => void;
+  onBalanceResetView: () => void;
+  onStackPickBlock: (blockId: number) => void;
+  onStackUndoDescramble: () => void;
+  onStackClearDescramble: () => void;
+  onStackDrop: () => void;
+  onStackRestartWord: () => void;
+  onStackRestartAll: () => void;
+  onStackResetView: () => void;
   onDismissPreview: () => void;
 }
 
@@ -64,10 +76,46 @@ export class HudController {
   private readonly puzzleRightGroup: HTMLDivElement;
   private readonly jungleLeftGroup: HTMLDivElement;
   private readonly jungleRightGroup: HTMLDivElement;
+  private readonly balanceLeftGroup: HTMLDivElement;
+  private readonly balanceRightGroup: HTMLDivElement;
+  private readonly stackLeftGroup: HTMLDivElement;
+  private readonly stackRightGroup: HTMLDivElement;
 
   private readonly progressCountEl: HTMLSpanElement;
   private readonly jungleCountEl: HTMLSpanElement;
   private readonly jungleDotsRow: HTMLDivElement;
+  private readonly balanceTimerPill: HTMLDivElement;
+  private readonly balanceTimerEl: HTMLSpanElement;
+  private readonly balanceBestEl: HTMLSpanElement;
+  private readonly balanceMilestoneBanner: HTMLDivElement;
+  private readonly balanceControlStrip: HTMLDivElement;
+  private readonly balanceBallMarker: HTMLDivElement;
+  private readonly balanceWindBadge: HTMLSpanElement;
+  private readonly keyBadgeW: HTMLSpanElement;
+  private readonly keyBadgeS: HTMLSpanElement;
+  private readonly keyBadgeUp: HTMLSpanElement;
+  private readonly keyBadgeDown: HTMLSpanElement;
+  private readonly balanceReadyCard: HTMLDivElement;
+  private readonly balanceFailCard: HTMLDivElement;
+  private readonly balanceFailStats: HTMLParagraphElement;
+  private readonly balancePrizeCard: HTMLDivElement;
+  private readonly balancePrizeSub: HTMLParagraphElement;
+  private readonly stackWordLabelEl: HTMLSpanElement;
+  private readonly stackStabilityPill: HTMLDivElement;
+  private readonly stackStabilityEl: HTMLSpanElement;
+  private readonly stackWordBanner: HTMLDivElement;
+  private readonly stackWordBannerText: HTMLSpanElement;
+  private readonly stackPickerDock: HTMLDivElement;
+  private readonly stackPickerPrompt: HTMLDivElement;
+  private readonly stackSlotsWrap: HTMLDivElement;
+  private readonly stackSlotsRow: HTMLDivElement;
+  private readonly stackUndoBtn: HTMLButtonElement;
+  private readonly stackClearBtn: HTMLButtonElement;
+  private readonly stackPickerRow: HTMLDivElement;
+  private readonly stackQueueRow: HTMLDivElement;
+  private readonly stackDropBtn: HTMLButtonElement;
+  private readonly stackVictoryCard: HTMLDivElement;
+  private readonly stackPickCb: (blockId: number) => void;
   private readonly guideBtn: HTMLButtonElement;
   private readonly rotateBtn: HTMLButtonElement;
   private readonly muteButtons: HTMLButtonElement[] = [];
@@ -88,6 +136,8 @@ export class HudController {
   private readonly previewDesc: HTMLParagraphElement;
 
   private toastTimeout: number | null = null;
+  private milestoneTimeout: number | null = null;
+  private stackBannerTimeout: number | null = null;
   private mode: HudMode = 'calendar';
   private calendarHintDismissed = false;
   private puzzleHintDismissed = false;
@@ -95,6 +145,7 @@ export class HudController {
   private jungleHasTarget = false;
 
   constructor(root: HTMLElement, callbacks: HudCallbacks) {
+    this.stackPickCb = callbacks.onStackPickBlock;
     // Warm radial flash overlay fired subtly right as camera pierces a portal plane
     this.portalFlash = el('div');
     this.portalFlash.id = 'portal-flash';
@@ -324,13 +375,191 @@ export class HudController {
 
     this.jungleRightGroup.append(jHintBtn, jHomeBtn, jResetBtn, muteBtnJungle);
 
+    // Day 5 Foot-Balance Beam Relay mode top-left: Back to Calendar + Timer + Best Time
+    this.balanceLeftGroup = el('div', 'hud-group hidden hud-overlay-left');
+    const bBackBtn = el('button', 'hud-pill hud-btn hud-pill-balance');
+    bBackBtn.type = 'button';
+    bBackBtn.appendChild(makeIcon(['M19 12H5', 'M12 19l-7-7 7-7']));
+    bBackBtn.appendChild(el('span', undefined, 'Calendar'));
+    bBackBtn.addEventListener('click', () => callbacks.onBackToCalendar());
+
+    this.balanceTimerPill = el('div', 'hud-pill hud-pill-balance balance-timer-pill');
+    this.balanceTimerPill.appendChild(
+      makeIcon([
+        'M12 6v6l4 2',
+        'M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z',
+      ]),
+    );
+    this.balanceTimerEl = el('span', 'hud-progress-count', '0.0s / 30.0s');
+    this.balanceTimerPill.appendChild(this.balanceTimerEl);
+
+    const bestPill = el('div', 'hud-pill hud-pill-balance');
+    bestPill.title = 'Best balance streak this session';
+    bestPill.appendChild(
+      makeIcon([
+        'M6 9H4.5a2.5 2.5 0 0 1 0-5H6',
+        'M18 9h1.5a2.5 2.5 0 0 0 0-5H18',
+        'M4 22h16',
+        'M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22',
+        'M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22',
+        'M18 2H6v7a6 6 0 0 0 12 0V2z',
+      ]),
+    );
+    this.balanceBestEl = el('span', 'hud-progress-count', 'Best 0.0s');
+    bestPill.appendChild(this.balanceBestEl);
+
+    this.balanceLeftGroup.append(bBackBtn, this.balanceTimerPill, bestPill);
+
+    // Day 5 Foot-Balance mode top-right: Reset Camera, Restart Round, Mute
+    this.balanceRightGroup = el('div', 'hud-group hidden hud-overlay-right');
+
+    const bViewBtn = el('button', 'hud-pill hud-btn hud-btn-icon hud-pill-balance');
+    bViewBtn.type = 'button';
+    bViewBtn.title = 'Reset camera view (R)';
+    bViewBtn.setAttribute('aria-label', 'Reset camera view');
+    bViewBtn.appendChild(
+      makeIcon([
+        'M15 3h6v6',
+        'M9 21H3v-6',
+        'M21 3l-7 7',
+        'M3 21l7-7',
+      ]),
+    );
+    bViewBtn.addEventListener('click', () => {
+      bViewBtn.blur();
+      callbacks.onBalanceResetView();
+    });
+
+    const bResetBtn = el('button', 'hud-pill hud-btn hud-pill-balance');
+    bResetBtn.type = 'button';
+    bResetBtn.title = 'Restart balance round';
+    bResetBtn.appendChild(
+      makeIcon([
+        'M3 12a9 9 0 1 0 3-6.7L3 8',
+        'M3 3v5h5',
+      ]),
+    );
+    bResetBtn.appendChild(el('span', 'hud-btn-label-sm', 'Restart'));
+    bResetBtn.addEventListener('click', () => {
+      bResetBtn.blur();
+      this.hideBalanceOverlays();
+      callbacks.onBalanceReset();
+    });
+
+    const muteBtnBalance = this.createMuteButton(callbacks);
+    muteBtnBalance.classList.add('hud-pill-balance');
+
+    this.balanceRightGroup.append(bViewBtn, bResetBtn, muteBtnBalance);
+
+    // Day 7 Word Tower Stacking mode top-left: Back to Calendar + Word Progress + Live Stability
+    this.stackLeftGroup = el('div', 'hud-group hidden hud-overlay-left');
+    const sBackBtn = el('button', 'hud-pill hud-btn hud-pill-stack');
+    sBackBtn.type = 'button';
+    sBackBtn.appendChild(makeIcon(['M19 12H5', 'M12 19l-7-7 7-7']));
+    sBackBtn.appendChild(el('span', undefined, 'Calendar'));
+    sBackBtn.addEventListener('click', () => callbacks.onBackToCalendar());
+
+    const wordPill = el('div', 'hud-pill hud-pill-stack');
+    wordPill.appendChild(
+      makeIcon([
+        'M4 18h16',
+        'M6 14h12',
+        'M8 10h8',
+        'M10 6h4',
+      ]),
+    );
+    this.stackWordLabelEl = el('span', 'hud-progress-count', 'Word 1 / 3 · Silo');
+    wordPill.appendChild(this.stackWordLabelEl);
+
+    this.stackStabilityPill = el('div', 'hud-pill hud-pill-stack stack-stability-pill');
+    this.stackStabilityPill.appendChild(
+      makeIcon([
+        'M12 3v18',
+        'M5 12h14',
+        'M5 12l2 4H3l2-4z',
+        'M19 12l2 4h-4l2-4z',
+      ]),
+    );
+    this.stackStabilityEl = el('span', undefined, 'Steady');
+    this.stackStabilityPill.appendChild(this.stackStabilityEl);
+
+    this.stackLeftGroup.append(sBackBtn, wordPill, this.stackStabilityPill);
+
+    // Day 7 Word Tower Stacking mode top-right: Reset Camera, Restart Word, Mute
+    this.stackRightGroup = el('div', 'hud-group hidden hud-overlay-right');
+
+    const sViewBtn = el('button', 'hud-pill hud-btn hud-btn-icon hud-pill-stack');
+    sViewBtn.type = 'button';
+    sViewBtn.title = 'Reset camera view (R)';
+    sViewBtn.setAttribute('aria-label', 'Reset camera view');
+    sViewBtn.appendChild(
+      makeIcon([
+        'M15 3h6v6',
+        'M9 21H3v-6',
+        'M21 3l-7 7',
+        'M3 21l7-7',
+      ]),
+    );
+    sViewBtn.addEventListener('click', () => {
+      sViewBtn.blur();
+      callbacks.onStackResetView();
+    });
+
+    const sRestartBtn = el('button', 'hud-pill hud-btn hud-pill-stack');
+    sRestartBtn.type = 'button';
+    sRestartBtn.title = 'Restart current word tower';
+    sRestartBtn.appendChild(
+      makeIcon([
+        'M3 12a9 9 0 1 0 3-6.7L3 8',
+        'M3 3v5h5',
+      ]),
+    );
+    sRestartBtn.appendChild(el('span', 'hud-btn-label-sm', 'Restart Word'));
+    sRestartBtn.addEventListener('click', () => {
+      sRestartBtn.blur();
+      this.hideStackOverlays();
+      callbacks.onStackRestartWord();
+    });
+
+    const muteBtnStack = this.createMuteButton(callbacks);
+    muteBtnStack.classList.add('hud-pill-stack');
+
+    this.stackRightGroup.append(sViewBtn, sRestartBtn, muteBtnStack);
+
     const leftSlot = el('div', 'hud-slot');
-    leftSlot.append(this.calendarLeftGroup, this.puzzleLeftGroup, this.jungleLeftGroup);
+    leftSlot.append(
+      this.calendarLeftGroup,
+      this.puzzleLeftGroup,
+      this.jungleLeftGroup,
+      this.balanceLeftGroup,
+      this.stackLeftGroup,
+    );
 
     const rightSlot = el('div', 'hud-slot');
-    rightSlot.append(this.calendarRightGroup, this.puzzleRightGroup, this.jungleRightGroup);
+    rightSlot.append(
+      this.calendarRightGroup,
+      this.puzzleRightGroup,
+      this.jungleRightGroup,
+      this.balanceRightGroup,
+      this.stackRightGroup,
+    );
 
     topRow.append(leftSlot, rightSlot);
+
+    // Non-blocking top-center Word Complete celebration banner for Day 7
+    this.stackWordBanner = el('div', 'balance-milestone-banner stack-word-banner hidden');
+    this.stackWordBanner.appendChild(el('span', 'balance-milestone-star', '✦'));
+    this.stackWordBannerText = el('span', 'balance-milestone-text', 'Word Complete!');
+    this.stackWordBanner.appendChild(this.stackWordBannerText);
+    this.stackWordBanner.appendChild(el('span', 'balance-milestone-star', '✦'));
+
+    // Non-blocking top-center milestone banner for Day 5 ("Mission Accomplished, now see how long you can go")
+    this.balanceMilestoneBanner = el('div', 'balance-milestone-banner hidden');
+    this.balanceMilestoneBanner.appendChild(el('span', 'balance-milestone-star', '✦'));
+    this.balanceMilestoneBanner.appendChild(
+      el('span', 'balance-milestone-text', 'Mission Accomplished, now see how long you can go'),
+    );
+    this.balanceMilestoneBanner.appendChild(el('span', 'balance-milestone-star', '✦'));
 
     // Subtle first-person center reticle & interact prompt (only shown inside Day 3 Fiji Jungle)
     this.reticleWrap = el('div', 'jungle-reticle-wrap hidden');
@@ -436,12 +665,210 @@ export class HudController {
     jActions.append(jKeepBtn, jReplayBtn, jCalBtn);
     this.jungleRevealCard.appendChild(jActions);
 
+    // Day 5 Ready / Start Card (shown on entering before first key press)
+    this.balanceReadyCard = el('div', 'balance-card balance-ready-card hidden');
+    this.balanceReadyCard.appendChild(el('div', 'reveal-kicker balance-kicker', '✦  Day 5 · Two-Player Survivor Challenge  ✦'));
+    this.balanceReadyCard.appendChild(el('h2', 'balance-card-title', 'Foot-Balance Beam Relay'));
+    this.balanceReadyCard.appendChild(
+      el(
+        'p',
+        'balance-card-desc',
+        'Balance the ball together using only your feet. Both feet drift naturally — gently counter-adjust for 30 seconds to earn your prize.',
+      ),
+    );
+    const startBtn = el('button', 'hud-pill hud-btn hud-btn-balance-primary', 'Start Challenge (Space)');
+    startBtn.type = 'button';
+    startBtn.addEventListener('click', () => {
+      startBtn.blur();
+      this.balanceReadyCard.classList.add('hidden');
+      callbacks.onBalanceStart();
+    });
+    this.balanceReadyCard.appendChild(startBtn);
+
+    // Day 5 Early Drop Retry Card (when ball falls before 30s)
+    this.balanceFailCard = el('div', 'balance-card balance-fail-card hidden');
+    this.balanceFailCard.appendChild(el('div', 'reveal-kicker balance-kicker-fail', 'The Ball Slipped Off!'));
+    this.balanceFailStats = el('p', 'balance-card-desc', 'Balanced for 0.0s / 30.0s');
+    const failActions = el('div', 'reveal-actions');
+    const retryBtn = el('button', 'hud-pill hud-btn hud-btn-balance-primary', 'Try Again (Space)');
+    retryBtn.type = 'button';
+    retryBtn.addEventListener('click', () => {
+      retryBtn.blur();
+      this.hideBalanceOverlays();
+      callbacks.onBalanceStart();
+    });
+    const failBackBtn = el('button', 'hud-pill hud-btn hud-pill-balance', '← Calendar');
+    failBackBtn.type = 'button';
+    failBackBtn.addEventListener('click', () => {
+      this.hideBalanceOverlays();
+      callbacks.onBackToCalendar();
+    });
+    failActions.append(retryBtn, failBackBtn);
+    this.balanceFailCard.append(this.balanceFailStats, failActions);
+
+    // Day 5 Big Central Congratulations & Prize Card (shown on the next drop AFTER passing 30 seconds!)
+    this.balancePrizeCard = el('div', 'reveal-card reveal-card-balance-prize hidden');
+    this.balancePrizeCard.appendChild(
+      el('div', 'reveal-kicker reveal-kicker-prize', '✦  Congratulations  ✦'),
+    );
+    this.balancePrizeCard.appendChild(
+      el('h1', 'reveal-message reveal-message-prize', "You've completed the Challenge"),
+    );
+    this.balancePrizeCard.appendChild(
+      el(
+        'p',
+        'reveal-prize-body',
+        "Let's read a steamy romance novel together in bed ;)",
+      ),
+    );
+    this.balancePrizeSub = el('p', 'reveal-submessage-prize', 'Balanced together for 30.0 seconds!');
+    this.balancePrizeCard.appendChild(this.balancePrizeSub);
+
+    const prizeActions = el('div', 'reveal-actions');
+    const prizeReplayBtn = el('button', 'hud-pill hud-btn hud-btn-prize-primary', 'Play Again');
+    prizeReplayBtn.type = 'button';
+    prizeReplayBtn.addEventListener('click', () => {
+      prizeReplayBtn.blur();
+      this.hideBalanceOverlays();
+      callbacks.onBalanceReset();
+    });
+    const prizeCalBtn = el('button', 'hud-pill hud-btn hud-pill-balance', '← Back to Calendar');
+    prizeCalBtn.type = 'button';
+    prizeCalBtn.addEventListener('click', () => {
+      this.hideBalanceOverlays();
+      callbacks.onBackToCalendar();
+    });
+    prizeActions.append(prizeReplayBtn, prizeCalBtn);
+    this.balancePrizeCard.appendChild(prizeActions);
+
+    // Compact live bottom control & balance indicator strip for Day 5
+    this.balanceControlStrip = el('div', 'balance-control-strip hidden');
+
+    const p1Group = el('div', 'balance-player-pill balance-p1');
+    p1Group.appendChild(el('span', 'balance-player-dot balance-dot-p1'));
+    p1Group.appendChild(el('span', 'balance-player-name', 'P1 Left'));
+    this.keyBadgeW = el('span', 'balance-keycap', 'W ↑');
+    this.keyBadgeS = el('span', 'balance-keycap', 'S ↓');
+    p1Group.append(this.keyBadgeW, this.keyBadgeS);
+
+    const gaugeWrap = el('div', 'balance-gauge-wrap');
+    const gaugeTrack = el('div', 'balance-gauge-track');
+    gaugeTrack.appendChild(el('div', 'balance-gauge-danger balance-danger-l'));
+    gaugeTrack.appendChild(el('div', 'balance-gauge-center'));
+    gaugeTrack.appendChild(el('div', 'balance-gauge-danger balance-danger-r'));
+    this.balanceBallMarker = el('div', 'balance-ball-marker');
+    gaugeTrack.appendChild(this.balanceBallMarker);
+    this.balanceWindBadge = el('span', 'balance-wind-badge hidden', 'Sea Breeze');
+    gaugeWrap.append(gaugeTrack, this.balanceWindBadge);
+
+    const p2Group = el('div', 'balance-player-pill balance-p2');
+    this.keyBadgeUp = el('span', 'balance-keycap', '↑');
+    this.keyBadgeDown = el('span', 'balance-keycap', '↓');
+    p2Group.append(this.keyBadgeUp, this.keyBadgeDown);
+    p2Group.appendChild(el('span', 'balance-player-name', 'P2 Right'));
+    p2Group.appendChild(el('span', 'balance-player-dot balance-dot-p2'));
+
+    this.balanceControlStrip.append(p1Group, gaugeWrap, p2Group);
+
+    // Day 7 Bottom Descramble & Reverse-Stack Drop Dock
+    this.stackPickerDock = el('div', 'stack-picker-dock hidden');
+    this.stackPickerPrompt = el('div', 'stack-picker-prompt', 'Click all blocks in order to unscramble the word');
+
+    this.stackSlotsWrap = el('div', 'stack-slots-wrap');
+    this.stackSlotsRow = el('div', 'stack-slots-row');
+    this.stackUndoBtn = el('button', 'stack-slot-clear hidden', 'Undo');
+    this.stackUndoBtn.type = 'button';
+    this.stackUndoBtn.addEventListener('click', () => {
+      this.stackUndoBtn.blur();
+      callbacks.onStackUndoDescramble();
+    });
+    this.stackClearBtn = el('button', 'stack-slot-clear hidden', 'Clear');
+    this.stackClearBtn.type = 'button';
+    this.stackClearBtn.addEventListener('click', () => {
+      this.stackClearBtn.blur();
+      callbacks.onStackClearDescramble();
+    });
+    this.stackSlotsWrap.append(this.stackSlotsRow, this.stackUndoBtn, this.stackClearBtn);
+
+    this.stackPickerRow = el('div', 'stack-picker-row');
+    this.stackQueueRow = el('div', 'stack-queue-row hidden');
+
+    this.stackDropBtn = el('button', 'hud-pill hud-btn hud-btn-stack-drop hidden', 'Drop Block (Space / Click)');
+    this.stackDropBtn.type = 'button';
+    this.stackDropBtn.addEventListener('click', () => {
+      this.stackDropBtn.blur();
+      callbacks.onStackDrop();
+    });
+    this.stackPickerDock.append(
+      this.stackPickerPrompt,
+      this.stackSlotsWrap,
+      this.stackPickerRow,
+      this.stackQueueRow,
+      this.stackDropBtn,
+    );
+
+    // Day 7 Big Central Victory Celebration Screen (after Silo, Traitors, and TedLasso are all built!)
+    this.stackVictoryCard = el('div', 'reveal-card reveal-card-stack-win hidden');
+    this.stackVictoryCard.appendChild(
+      el('div', 'reveal-kicker reveal-kicker-stack', '✦  Silo · Traitors · TedLasso  ✦'),
+    );
+    this.stackVictoryCard.appendChild(
+      el('h1', 'reveal-message reveal-message-stack-win', 'You win!'),
+    );
+    this.stackVictoryCard.appendChild(
+      el(
+        'p',
+        'reveal-stack-body',
+        'I have torrented all our shows and uploaded them to Drive so we can also watch them in bed',
+      ),
+    );
+    const stackWinActions = el('div', 'reveal-actions');
+    const admireBtn = el('button', 'hud-pill hud-btn hud-btn-stack-primary', 'Admire Towers in 3D');
+    admireBtn.type = 'button';
+    admireBtn.addEventListener('click', () => {
+      admireBtn.blur();
+      this.stackVictoryCard.classList.add('hidden');
+    });
+    const stackReplayBtn = el('button', 'hud-pill hud-btn hud-pill-stack', 'Play Again');
+    stackReplayBtn.type = 'button';
+    stackReplayBtn.addEventListener('click', () => {
+      stackReplayBtn.blur();
+      this.hideStackOverlays();
+      callbacks.onStackRestartAll();
+    });
+    const stackCalBtn = el('button', 'hud-pill hud-btn hud-pill-stack', '← Back to Calendar');
+    stackCalBtn.type = 'button';
+    stackCalBtn.addEventListener('click', () => {
+      this.hideStackOverlays();
+      callbacks.onBackToCalendar();
+    });
+    stackWinActions.append(admireBtn, stackReplayBtn, stackCalBtn);
+    this.stackVictoryCard.appendChild(stackWinActions);
+
     this.hintBar = el('div', 'hud-hint');
     this.setCalendarHintText();
 
-    bottomArea.append(this.previewCard, this.revealCard, this.jungleRevealCard, this.hintBar);
+    bottomArea.append(
+      this.previewCard,
+      this.revealCard,
+      this.jungleRevealCard,
+      this.balanceReadyCard,
+      this.balanceFailCard,
+      this.balanceControlStrip,
+      this.stackPickerDock,
+      this.hintBar,
+    );
 
-    root.replaceChildren(topRow, this.reticleWrap, this.toastEl, bottomArea);
+    root.replaceChildren(
+      topRow,
+      this.balanceMilestoneBanner,
+      this.stackWordBanner,
+      this.balancePrizeCard,
+      this.stackVictoryCard,
+      this.reticleWrap,
+      this.toastEl,
+      bottomArea,
+    );
   }
 
   private createMuteButton(callbacks: HudCallbacks): HTMLButtonElement {
@@ -488,8 +915,12 @@ export class HudController {
     this.hintBar.appendChild(el('strong', undefined, 'tear it open'));
     this.hintBar.appendChild(document.createTextNode(' · Explore '));
     this.hintBar.appendChild(el('strong', undefined, 'Day 1'));
-    this.hintBar.appendChild(document.createTextNode(' or '));
+    this.hintBar.appendChild(document.createTextNode(', '));
     this.hintBar.appendChild(el('strong', undefined, 'Day 3'));
+    this.hintBar.appendChild(document.createTextNode(', '));
+    this.hintBar.appendChild(el('strong', undefined, 'Day 5'));
+    this.hintBar.appendChild(document.createTextNode(', or '));
+    this.hintBar.appendChild(el('strong', undefined, 'Day 7'));
   }
 
   private setPuzzleHintText(): void {
@@ -536,6 +967,8 @@ export class HudController {
     const isCal = next === 'calendar';
     const isPuz = next === 'puzzle';
     const isJun = next === 'jungle';
+    const isBal = next === 'balance';
+    const isStk = next === 'stack';
 
     this.calendarLeftGroup.classList.toggle('hidden', !isCal);
     this.calendarRightGroup.classList.toggle('hidden', !isCal);
@@ -543,6 +976,19 @@ export class HudController {
     this.puzzleRightGroup.classList.toggle('hidden', !isPuz);
     this.jungleLeftGroup.classList.toggle('hidden', !isJun);
     this.jungleRightGroup.classList.toggle('hidden', !isJun);
+    this.balanceLeftGroup.classList.toggle('hidden', !isBal);
+    this.balanceRightGroup.classList.toggle('hidden', !isBal);
+    this.balanceControlStrip.classList.toggle('hidden', !isBal);
+    this.stackLeftGroup.classList.toggle('hidden', !isStk);
+    this.stackRightGroup.classList.toggle('hidden', !isStk);
+    this.stackPickerDock.classList.toggle('hidden', !isStk);
+
+    if (!isBal) {
+      this.hideBalanceOverlays();
+    }
+    if (!isStk) {
+      this.hideStackOverlays();
+    }
 
     if (next === 'transition') {
       this.hintBar.classList.add('hidden');
@@ -564,6 +1010,11 @@ export class HudController {
       this.hintBar.classList.remove('hidden');
       this.hideMysteryPreview();
       this.hideRevealCard();
+    } else if (isBal || isStk) {
+      this.hintBar.classList.add('hidden');
+      this.hideMysteryPreview();
+      this.hideRevealCard();
+      this.hideJungleRevealCard();
     }
 
     this.updateReticleVisibility();
@@ -647,8 +1098,249 @@ export class HudController {
     this.previewCard.classList.add('hidden');
   }
 
-  public setPortalFlash(opacity: number, theme: 'ember' | 'jungle' = 'ember'): void {
+  public updateBalanceState(snap: BalanceHudSnapshot): void {
+    if (snap.missionAccomplished) {
+      this.balanceTimerEl.textContent = `★ ${snap.elapsed.toFixed(1)}s · Endurance`;
+      this.balanceTimerPill.classList.add('accomplished');
+    } else {
+      this.balanceTimerEl.textContent = `${snap.elapsed.toFixed(1)}s / 30.0s`;
+      this.balanceTimerPill.classList.remove('accomplished');
+    }
+    this.balanceBestEl.textContent = `Best ${snap.bestTime.toFixed(1)}s`;
+
+    // Live balance ball position indicator along the narrow wooden bar gauge
+    const pct = 50 + snap.ballNorm * 45;
+    this.balanceBallMarker.style.left = `${pct.toFixed(1)}%`;
+    this.balanceBallMarker.classList.toggle('danger', Math.abs(snap.ballNorm) > 0.65 && snap.phase === 'playing');
+
+    // Highlight active control keys in real time
+    this.keyBadgeW.classList.toggle('pressed', snap.leftInputDir === 1);
+    this.keyBadgeS.classList.toggle('pressed', snap.leftInputDir === -1);
+    this.keyBadgeUp.classList.toggle('pressed', snap.rightInputDir === 1);
+    this.keyBadgeDown.classList.toggle('pressed', snap.rightInputDir === -1);
+
+    // Show subtle breeze direction badge during ocean gusts
+    if (snap.phase === 'playing' && Math.abs(snap.gustNorm) > 0.16) {
+      this.balanceWindBadge.textContent = snap.gustNorm > 0 ? 'Breeze →' : '← Breeze';
+      this.balanceWindBadge.classList.remove('hidden');
+    } else {
+      this.balanceWindBadge.classList.add('hidden');
+    }
+
+    if (this.mode === 'balance') {
+      const showReady = snap.phase === 'ready';
+      this.balanceReadyCard.classList.toggle('hidden', !showReady);
+      if (snap.phase === 'playing') {
+        this.balanceFailCard.classList.add('hidden');
+        this.balancePrizeCard.classList.add('hidden');
+      }
+    }
+  }
+
+  public showBalanceMilestone(): void {
+    this.balanceMilestoneBanner.classList.remove('hidden');
+    if (this.milestoneTimeout !== null) {
+      window.clearTimeout(this.milestoneTimeout);
+    }
+    this.milestoneTimeout = window.setTimeout(() => {
+      this.balanceMilestoneBanner.classList.add('hidden');
+      this.milestoneTimeout = null;
+    }, 6800);
+  }
+
+  public showBalanceFailCard(elapsed: number, bestTime: number): void {
+    this.balanceReadyCard.classList.add('hidden');
+    this.balancePrizeCard.classList.add('hidden');
+    this.balanceFailStats.textContent = `Balanced for ${elapsed.toFixed(1)}s / 30.0s · Best: ${bestTime.toFixed(1)}s`;
+    this.balanceFailCard.classList.remove('hidden');
+  }
+
+  public showBalancePrizeCard(elapsed: number, bestTime: number): void {
+    this.balanceReadyCard.classList.add('hidden');
+    this.balanceFailCard.classList.add('hidden');
+    this.balanceMilestoneBanner.classList.add('hidden');
+    this.balancePrizeSub.textContent = `Balanced together for ${elapsed.toFixed(1)}s (Best: ${bestTime.toFixed(1)}s)`;
+    this.balancePrizeCard.classList.remove('hidden');
+  }
+
+  public hideBalanceOverlays(): void {
+    this.balanceReadyCard.classList.add('hidden');
+    this.balanceFailCard.classList.add('hidden');
+    this.balancePrizeCard.classList.add('hidden');
+    this.balanceMilestoneBanner.classList.add('hidden');
+    if (this.milestoneTimeout !== null) {
+      window.clearTimeout(this.milestoneTimeout);
+      this.milestoneTimeout = null;
+    }
+  }
+
+  public updateStackState(snap: StackHudSnapshot): void {
+    if (snap.phase === 'victory') {
+      this.stackWordLabelEl.textContent = '3 / 3 Towers Built!';
+      this.stackStabilityPill.classList.remove('warn', 'danger');
+      this.stackStabilityEl.textContent = 'Standing Proud';
+      this.stackPickerDock.classList.add('hidden');
+      return;
+    }
+
+    if (this.mode === 'stack') {
+      this.stackPickerDock.classList.remove('hidden');
+    }
+
+    // Do NOT spoil the word until the player unscrambles it!
+    this.stackWordLabelEl.textContent = snap.revealedWord
+      ? `Word ${snap.wordIndex + 1} / ${snap.totalWords} · ${snap.revealedWord}`
+      : `Word ${snap.wordIndex + 1} / ${snap.totalWords} · Unscramble (${snap.wordLength} letters)`;
+
+    // Live physical structural stability feedback
+    this.stackStabilityPill.classList.remove('warn', 'danger');
+    if (snap.phase === 'toppling') {
+      this.stackStabilityPill.classList.add('danger');
+      this.stackStabilityEl.textContent = 'Toppled!';
+    } else if (snap.stabilityRatio >= 0.72) {
+      this.stackStabilityPill.classList.add('danger');
+      this.stackStabilityEl.textContent = snap.leanDir < 0 ? 'Unstable ←' : 'Unstable →';
+    } else if (snap.stabilityRatio >= 0.38) {
+      this.stackStabilityPill.classList.add('warn');
+      this.stackStabilityEl.textContent = snap.leanDir < 0 ? 'Leaning ←' : 'Leaning →';
+    } else {
+      this.stackStabilityEl.textContent = 'Steady';
+    }
+
+    const isDescrambleStage =
+      snap.phase === 'descrambling' ||
+      snap.phase === 'scramble-wrong' ||
+      snap.phase === 'scramble-right';
+
+    if (isDescrambleStage) {
+      this.stackSlotsWrap.classList.remove('hidden');
+      this.stackPickerRow.classList.remove('hidden');
+      this.stackQueueRow.classList.add('hidden');
+      this.stackDropBtn.classList.add('hidden');
+
+      if (snap.phase === 'scramble-right') {
+        this.stackPickerPrompt.textContent = `✦ "${snap.revealedWord ?? ''}" unscrambled! Stacking bottom → top… ✦`;
+      } else if (snap.phase === 'scramble-wrong') {
+        this.stackPickerPrompt.textContent = 'Not quite right — try clicking the letters in order again!';
+      } else {
+        this.stackPickerPrompt.textContent =
+          `Click all ${snap.wordLength} blocks in spelling order to unscramble (click a filled slot or Backspace to undo)`;
+      }
+
+      // Render descramble answer slots (_ _ _ _)
+      this.stackSlotsRow.className = `stack-slots-row${
+        snap.phase === 'scramble-wrong' ? ' wrong' : snap.phase === 'scramble-right' ? ' right' : ''
+      }`;
+      this.stackSlotsRow.replaceChildren();
+      for (let i = 0; i < snap.wordLength; i++) {
+        const chosen = snap.selectedSlots[i];
+        if (chosen) {
+          const slotBtn = el('button', 'stack-slot filled', chosen.letter);
+          slotBtn.type = 'button';
+          slotBtn.disabled = snap.phase !== 'descrambling';
+          slotBtn.title = `Remove "${chosen.letter}"`;
+          slotBtn.addEventListener('click', () => {
+            slotBtn.blur();
+            this.stackPickCb(chosen.blockId);
+          });
+          this.stackSlotsRow.appendChild(slotBtn);
+        } else {
+          this.stackSlotsRow.appendChild(el('span', 'stack-slot', ''));
+        }
+      }
+      const hideSlotActions = snap.phase !== 'descrambling' || snap.selectedSlots.length === 0;
+      this.stackUndoBtn.classList.toggle('hidden', hideSlotActions);
+      this.stackClearBtn.classList.toggle('hidden', hideSlotActions);
+
+      // Render scrambled letter block tray buttons
+      this.stackPickerRow.replaceChildren();
+      for (const item of snap.trayItems) {
+        const isSel = item.orderNum !== null;
+        const btn = el(
+          'button',
+          `stack-block-btn stack-w-${item.widthLabel}${isSel ? ' selected' : ''}`,
+        );
+        btn.type = 'button';
+        btn.disabled = snap.phase !== 'descrambling';
+        btn.title = isSel
+          ? `Selected #${item.orderNum} — click to remove`
+          : `Select "${item.letter}" (${item.widthLabel})`;
+        btn.appendChild(el('span', 'stack-block-letter', item.letter));
+        if (item.orderNum !== null) {
+          btn.appendChild(el('span', 'stack-block-order', String(item.orderNum)));
+        }
+        btn.addEventListener('click', () => {
+          btn.blur();
+          this.stackPickCb(item.id);
+        });
+        this.stackPickerRow.appendChild(btn);
+      }
+      return;
+    }
+
+    // Stage 2: Automatic reverse-order stacking phase
+    this.stackSlotsWrap.classList.add('hidden');
+    this.stackPickerRow.classList.add('hidden');
+    this.stackQueueRow.classList.remove('hidden');
+
+    this.stackQueueRow.replaceChildren();
+    this.stackQueueRow.appendChild(el('span', 'stack-queue-label', 'Bottom → Top'));
+    for (const q of snap.dropQueueItems) {
+      this.stackQueueRow.appendChild(el('span', `stack-queue-chip ${q.status}`, q.letter));
+    }
+
+    if (snap.phase === 'lifting' || snap.phase === 'swinging') {
+      this.stackDropBtn.classList.remove('hidden');
+      this.stackDropBtn.disabled = snap.phase !== 'swinging';
+      this.stackPickerPrompt.textContent =
+        snap.phase === 'swinging'
+          ? `Dropping "${snap.activeLetter ?? ''}" — click or press Space to drop!`
+          : `Lifting "${snap.activeLetter ?? ''}" onto the crane…`;
+    } else if (snap.phase === 'dropping' || snap.phase === 'settling') {
+      this.stackDropBtn.classList.add('hidden');
+      this.stackPickerPrompt.textContent = 'Checking tower balance…';
+    } else if (snap.phase === 'toppling') {
+      this.stackDropBtn.classList.add('hidden');
+      this.stackPickerPrompt.textContent = `Tower fell! Re-stacking "${snap.revealedWord ?? ''}"…`;
+    } else if (snap.phase === 'word-celebrate') {
+      this.stackDropBtn.classList.add('hidden');
+      this.stackPickerPrompt.textContent = `✦ "${snap.revealedWord ?? ''}" Complete! ✦`;
+    }
+  }
+
+  public showStackWordComplete(word: string, isFinal: boolean): void {
+    this.stackWordBannerText.textContent = isFinal
+      ? `"${word}" Complete! All 3 towers built!`
+      : `"${word}" Complete! Moving right to the next tower…`;
+    this.stackWordBanner.classList.remove('hidden');
+    if (this.stackBannerTimeout !== null) {
+      window.clearTimeout(this.stackBannerTimeout);
+    }
+    this.stackBannerTimeout = window.setTimeout(() => {
+      this.stackWordBanner.classList.add('hidden');
+      this.stackBannerTimeout = null;
+    }, 2400);
+  }
+
+  public showStackVictoryCard(): void {
+    this.stackWordBanner.classList.add('hidden');
+    this.stackPickerDock.classList.add('hidden');
+    this.stackVictoryCard.classList.remove('hidden');
+  }
+
+  public hideStackOverlays(): void {
+    this.stackVictoryCard.classList.add('hidden');
+    this.stackWordBanner.classList.add('hidden');
+    if (this.stackBannerTimeout !== null) {
+      window.clearTimeout(this.stackBannerTimeout);
+      this.stackBannerTimeout = null;
+    }
+  }
+
+  public setPortalFlash(opacity: number, theme: 'ember' | 'jungle' | 'sunset' | 'cinema' = 'ember'): void {
     this.portalFlash.classList.toggle('flash-jungle', theme === 'jungle');
+    this.portalFlash.classList.toggle('flash-sunset', theme === 'sunset');
+    this.portalFlash.classList.toggle('flash-cinema', theme === 'cinema');
     this.portalFlash.style.opacity = String(Math.max(0, Math.min(1, opacity)));
   }
 
