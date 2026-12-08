@@ -1,0 +1,11 @@
+{
+  "name": "gothic-geometry-playground",
+  "version": "1.0.0",
+  "description": "Ars Geometriae: Interactive Gothic Geometry & Rose Window Compass-and-Straightedge Playground",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.mjs",
+    "verify": "node verify-constructions.mjs && node verify-security.mjs"
+  }
+}

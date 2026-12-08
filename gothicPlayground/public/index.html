@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARS GEOMETRIAE · Gothic Tracing Floor &amp; Rose Window Playground</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Subtle procedural SVG stone grain & V-cut lighting filter -->
+  <svg class="sr-svg-defs" aria-hidden="true" width="0" height="0">
+    <defs>
+      <filter id="sandstone-noise" x="0%" y="0%" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="4" seed="14" result="noise" />
+        <feColorMatrix type="matrix" values="
+          0.12 0 0 0 0.78
+          0 0.10 0 0 0.70
+          0 0 0.08 0 0.58
+          0 0 0 0.09 0" in="noise" />
+      </filter>
+    </defs>
+  </svg>
+
+  <div class="stone-grain-overlay" aria-hidden="true"></div>
+
+  <!-- Top Carved Sandstone Architrave Header -->
+  <header class="architrave-header">
+    <div class="brand-plaque">
+      <div class="rosette-emblem" aria-hidden="true">✠</div>
+      <div>
+        <h1 class="etched-title">ARS GEOMETRIAE</h1>
+        <p class="etched-subtitle">Medieval Tracing Floor · Compass &amp; Straightedge Rose Window Guild</p>
+      </div>
+    </div>
+
+    <nav class="header-actions" aria-label="Guild Workspace Modes">
+      <button id="btn-mode-guided" class="stone-btn active" type="button" title="Step-by-step Gothic constructions">
+        Guild Curriculum <span id="progress-pill" class="stone-badge">0 / 18</span>
+      </button>
+      <button id="btn-mode-freeplay" class="stone-btn" type="button" title="Open sandbox tracing floor with rotational symmetry">
+        Freeplay Tracing Floor
+      </button>
+      <button id="btn-open-codex" class="stone-btn brass-accent" type="button" title="Study the 7 sacred techniques for positioning circles">
+        7 Circle Techniques
+      </button>
+      <button id="btn-open-plates" class="stone-btn" type="button" title="Inspect R.W. Billings' 1842 & 1849 copperplate engravings">
+        1849 Plates &amp; Treatise
+      </button>
+    </nav>
+  </header>
+
+  <!-- Main Three-Column Cathedral Lodge Layout -->
+  <main class="lodge-workspace">
+    <!-- Left Column: Progressive 5-Rank Curriculum -->
+    <aside id="curriculum-sidebar" class="stone-panel sidebar-left" aria-label="Gothic Constructions">
+      <div class="panel-cap">
+        <h2 class="etched-heading">LODGE CURRICULUM</h2>
+        <p class="etched-caption">From Vesica Piscis to 16-Fold Cathedral Roses</p>
+      </div>
+      <div id="lesson-list" class="lesson-scroll"></div>
+    </aside>
+
+    <!-- Center Column: Interactive Gypsum-Sandstone Tracing Floor -->
+    <section class="tracing-stage" aria-label="Interactive Tracing Floor">
+      <!-- Top View / Rendering Bar -->
+      <div class="stage-topbar stone-bar">
+        <div class="view-mode-group" role="group" aria-label="Stone Rendering Mode">
+          <button id="view-epure" class="stone-chip active" type="button" title="Chalk construction lines + bold iron-gall ink">
+            I · Épure Floor
+          </button>
+          <button id="view-split" class="stone-chip" type="button" title="Billings half-skeleton / half-3D carved sandstone split">
+            II · Billings Carved Split
+          </button>
+          <button id="view-vitrail" class="stone-chip" type="button" title="3D multi-order carved stonework + stained glass">
+            III · Stained Glass Rose
+          </button>
+        </div>
+
+        <div id="split-slider-wrap" class="split-control hidden">
+          <label for="split-slider" class="etched-micro">Split Veil</label>
+          <input id="split-slider" type="range" min="5" max="95" value="52" />
+        </div>
+
+        <div class="stage-toggles">
+          <button id="btn-toggle-chalk" class="stone-chip active" type="button" title="Show or hide thin construction lines [C]">
+            Chalk Guides
+          </button>
+          <button id="btn-toggle-labels" class="stone-chip active" type="button" title="Show or hide etched point labels">
+            Pin Labels
+          </button>
+          <button id="btn-export-png" class="stone-chip" type="button" title="Download PNG of your tracing slab">
+            Export Stone
+          </button>
+        </div>
+      </div>
+
+      <!-- Canvas Slab Frame -->
+      <div id="canvas-frame" class="slab-frame">
+        <canvas id="tracing-canvas"></canvas>
+        <div id="canvas-status-banner" class="status-banner" aria-live="polite"></div>
+        <div id="toast-plaque" class="toast-plaque hidden" role="status" aria-live="polite"></div>
+      </div>
+
+      <!-- Bottom Brass & Wood Instrument Palette -->
+      <div class="instrument-dock stone-bar">
+        <!-- Stroke Weight: Thin Chalk vs Bold Ink -->
+        <div class="tool-cluster" role="group" aria-label="Line Weight">
+          <span class="cluster-label etched-micro">STROKE</span>
+          <button id="weight-chalk" class="stone-tool-btn active" type="button" title="Thin silverpoint/chalk construction lines [1]">
+            <span class="swatch-line chalk-swatch"></span>
+            <span>Thin Chalk <kbd>1</kbd></span>
+          </button>
+          <button id="weight-ink" class="stone-tool-btn" type="button" title="Bold iron-gall ink final geometry [2]">
+            <span class="swatch-line ink-swatch"></span>
+            <span>Bold Ink <kbd>2</kbd></span>
+          </button>
+        </div>
+
+        <div class="stone-divider" aria-hidden="true"></div>
+
+        <!-- Euclidean Instruments -->
+        <div class="tool-cluster" role="group" aria-label="Drawing Instrument">
+          <span class="cluster-label etched-micro">INSTRUMENT</span>
+          <button id="tool-compass" class="stone-tool-btn active" type="button" title="Brass Compass (Circinus) [C]">
+            <span>⌖ Compass</span>
+          </button>
+          <button id="tool-arc" class="stone-tool-btn" type="button" title="Swept Bold Ink Arc (Center → Start → End) [A]">
+            <span>⌒ Ink Arc</span>
+          </button>
+          <button id="tool-full-circle" class="stone-tool-btn" type="button" title="Full Bold Ink Circle (Center → Rim) [O]">
+            <span>◯ Ink Circle</span>
+          </button>
+          <button id="tool-straightedge" class="stone-tool-btn" type="button" title="Wooden Straightedge (Regula) [S]">
+            <span>╱ Straightedge</span>
+          </button>
+        </div>
+
+        <div class="stone-divider" aria-hidden="true"></div>
+
+        <!-- Divider Lock & Flip Arc & Undo -->
+        <div class="tool-cluster" role="group" aria-label="Mason Modifiers">
+          <button id="btn-lock-radius" class="stone-tool-btn" type="button" title="Hold last compass opening like fixed brass dividers [L]">
+            <span id="lock-label">🔓 Hold Radius <kbd>L</kbd></span>
+          </button>
+          <button id="btn-flip-arc" class="stone-tool-btn" type="button" title="Toggle minor vs major (>180°) swept arc [Tab]">
+            <span id="arc-way-label">Minor Arc <kbd>Tab</kbd></span>
+          </button>
+          <button id="btn-undo" class="stone-tool-btn" type="button" title="Undo last stroke [Z]">
+            <span>↶ Undo</span>
+          </button>
+          <button id="btn-reset-slab" class="stone-tool-btn" type="button" title="Clear and restart current slab">
+            <span>⟲ Reset</span>
+          </button>
+        </div>
+
+        <!-- Freeplay Symmetry Multiplier (shown in Freeplay or toggleable) -->
+        <div id="freeplay-controls" class="tool-cluster hidden" role="group" aria-label="Rotational Symmetry">
+          <div class="stone-divider" aria-hidden="true"></div>
+          <span class="cluster-label etched-micro">ROSE SYMMETRY</span>
+          <select id="symmetry-select" class="stone-select" aria-label="Rotational Symmetry Order">
+            <option value="1">1× Manual</option>
+            <option value="3">3× Trefoil</option>
+            <option value="4">4× Quatrefoil</option>
+            <option value="5">5× Cinquefoil</option>
+            <option value="6">6× Sexfoil</option>
+            <option value="8">8× Laon Rose</option>
+            <option value="12" selected>12× Chartres Rose</option>
+            <option value="16">16× Strasbourg Rose</option>
+            <option value="24">24× Notre-Dame Rim</option>
+          </select>
+          <button id="btn-mirror-sym" class="stone-tool-btn" type="button" title="Mirror across spoke axis">
+            <span>⇄ Mirror</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Step-by-Step Master Mason Guide -->
+    <aside id="guide-sidebar" class="stone-panel sidebar-right" aria-label="Master Mason Step Guide">
+      <div id="guide-content" class="guide-scroll"></div>
+    </aside>
+  </main>
+
+  <!-- Modal Vault: 7 Sacred Circle-Positioning Techniques OR Historical Engravings -->
+  <div id="vault-modal" class="vault-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="vault-title">
+    <div class="vault-slab stone-panel">
+      <div class="vault-header">
+        <h2 id="vault-title" class="etched-heading">MASON’S CODEX</h2>
+        <button id="btn-close-vault" class="stone-btn" type="button">Close Vault ✕</button>
+      </div>
+      <div id="vault-body" class="vault-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
