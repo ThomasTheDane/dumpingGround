@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none';"
+  />
+  <title>Sanctuary Breakout — Top-Down Animal Rescue Game</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <a class="back-link" href="../index.html">&larr; Index</a>
+        <div class="brand-mark" aria-hidden="true">SB</div>
+        <div class="brand-text">
+          <h1>Sanctuary Breakout</h1>
+          <p id="headerSubtitle">9-Level Top-Down Animal Rescue Adventure</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <label class="toggle-pill">
+          <input id="autoBriefToggle" type="checkbox" />
+          <span>Quick dialog</span>
+        </label>
+        <button id="muteBtn" type="button" class="btn">SFX: On</button>
+        <button id="touchToggleBtn" type="button" class="btn">Touch Pad</button>
+        <button id="restartBtn" type="button" class="btn hidden">Restart</button>
+        <button id="menuBtn" type="button" class="btn btn-secondary hidden">Title / Levels</button>
+      </div>
+    </header>
+
+    <!-- Main Game Stage -->
+    <main class="stage-card">
+      <div id="stageContainer" class="stage-container">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- TITLE SCREEN OVERLAY -->
+        <section id="titleOverlay" class="title-overlay overlay-fade">
+          <div class="title-grid">
+            <div class="title-left">
+              <div>
+                <div class="eyebrow">
+                  <span>Top-Down Action</span>
+                  <span>&middot;</span>
+                  <span>9 Sanctuary Levels</span>
+                  <span>&middot;</span>
+                  <span>Arcade Rescue</span>
+                </div>
+                <h2>Break the cages. Rally the herd. Burst to freedom.</h2>
+                <p class="lead">
+                  Begin as the heroic goat &mdash; or play as a centaur or human ally &mdash; fighting past uniformed facility guards through winding corridor mazes. Comfort frightened animals, shatter automated milking rigs and sea trawlers, upgrade your hero outfit every level, survive 3&times; chaos on Levels 3&ndash;9, and lead everyone home.
+                </p>
+              </div>
+
+              <div>
+                <div class="section-heading">Choose Your Hero</div>
+                <div id="heroChoices" class="hero-grid"></div>
+              </div>
+
+              <div class="cta-row">
+                <button id="startCampaignBtn" type="button" class="btn btn-primary btn-primary-lg">
+                  Start Campaign (Level 1)
+                </button>
+                <span class="hint-text">Or jump straight into any level below.</span>
+              </div>
+            </div>
+
+            <div class="preview-card">
+              <div class="row-between">
+                <span class="section-heading tight">Hero Outfit Evolution</span>
+                <span id="previewTierBadge" class="mono-badge">Tier 1 / 9</span>
+              </div>
+              <div class="preview-box">
+                <canvas id="previewCanvas" width="320" height="190"></canvas>
+              </div>
+              <div class="slider-meta">
+                <div class="row-between">
+                  <strong id="previewGearName">Brave Bandana</strong>
+                  <span id="previewHeroStat" class="hint-text">Agile Horn Charge</span>
+                </div>
+                <input id="previewTierSlider" type="range" min="1" max="9" value="1" class="slider-input" aria-label="Preview hero outfit tier" />
+                <div class="slider-ticks">
+                  <span>Lv 1</span>
+                  <span>Lv 3 Cape</span>
+                  <span>Lv 4 Muscles</span>
+                  <span>Lv 9 Crown</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="level-section">
+            <div class="row-between">
+              <span class="section-heading tight">Jump to Any Level</span>
+              <span class="hint-text">All 9 levels unlocked &middot; 3&times; Chaos starts at Level 3</span>
+            </div>
+            <div id="levelGrid" class="level-grid"></div>
+          </div>
+        </section>
+
+        <!-- LEVEL INTRO OVERLAY -->
+        <section id="introOverlay" class="modal-scrim hidden overlay-fade">
+          <div class="intro-card">
+            <div class="intro-head">
+              <div class="intro-head-text">
+                <div id="introLevelTag" class="eyebrow">LEVEL 1 OF 9</div>
+                <h2 id="introTitle">Battery Hen House</h2>
+                <p id="introMission" class="lead"></p>
+              </div>
+              <div class="intro-avatar">
+                <canvas id="introHeroCanvas" width="112" height="112"></canvas>
+              </div>
+            </div>
+
+            <div class="info-grid">
+              <div class="info-box">
+                <div class="info-box-title">Hero Outfit Upgrade</div>
+                <p id="introOutfitText" class="info-box-body"></p>
+              </div>
+              <div class="info-box">
+                <div class="info-box-title">Special Objective</div>
+                <p id="introSpecialText" class="info-box-body"></p>
+              </div>
+            </div>
+
+            <div class="info-box">
+              <div class="section-heading tight">Why We Break Them Out</div>
+              <p id="introFact" class="info-box-fact"></p>
+            </div>
+
+            <div class="intro-footer">
+              <label class="hint-text hero-select-label">
+                <span>Hero:</span>
+                <select id="introHeroSelect" class="hero-select">
+                  <option value="goat">Heroic Goat</option>
+                  <option value="centaur">Centaur</option>
+                  <option value="human">Human Ally</option>
+                </select>
+              </label>
+              <button id="beginLevelBtn" type="button" class="btn btn-primary btn-primary-lg">
+                Begin Rescue [Space]
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ANIMAL RESCUE DIALOGUE OVERLAY -->
+        <section id="dialogOverlay" class="dock-overlay hidden overlay-fade">
+          <div class="dialog-card">
+            <canvas id="dialogPortrait" width="76" height="76"></canvas>
+            <div class="dialog-body">
+              <div class="dialog-header">
+                <span id="dialogName" class="dialog-name">Pip the Hen</span>
+                <span id="dialogCondition" class="cond-badge">Bandaged Wing</span>
+              </div>
+              <p id="dialogAnimalLine" class="dialog-quote"></p>
+              <p id="dialogHeroLine" class="dialog-reply"></p>
+            </div>
+            <div class="dialog-actions">
+              <button id="dialogContinueBtn" type="button" class="btn btn-primary">Rally! [Space]</button>
+              <button id="dialogQuickBtn" type="button" class="btn btn-subtle">Quick dialog on</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- REUNION CUTSCENE BOTTOM BAR -->
+        <section id="reunionOverlay" class="dock-overlay hidden overlay-fade">
+          <div class="reunion-card">
+            <div class="reunion-body">
+              <div class="reunion-tag-row">
+                <span id="reunionTag">LEVEL 1 CLEARED &middot; FREEDOM!</span>
+                <span id="reunionStats" class="reunion-stats"></span>
+              </div>
+              <h3 id="reunionHeading">Reunited in the Clover Meadow</h3>
+              <p id="reunionText"></p>
+            </div>
+            <div class="reunion-actions">
+              <button id="reunionMenuBtn" type="button" class="btn">Level Select</button>
+              <button id="nextLevelBtn" type="button" class="btn btn-primary">Next Level &rarr; [Space]</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAUSE / DEFEAT OVERLAY -->
+        <section id="statusOverlay" class="modal-scrim hidden overlay-fade">
+          <div class="status-card">
+            <h3 id="statusTitle">Paused</h3>
+            <p id="statusDesc"></p>
+            <div class="status-actions">
+              <button id="statusSecondaryBtn" type="button" class="btn">Title Screen</button>
+              <button id="statusPrimaryBtn" type="button" class="btn btn-primary">Resume</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Bottom Controls Strip -->
+    <footer class="bottom-bar">
+      <div class="controls-list">
+        <span class="ctrl-item"><span class="kbd">WASD</span> / <span class="kbd">Arrows</span> Move</span>
+        <span class="ctrl-item"><span class="kbd">Space</span> / <span class="kbd">Click</span> Charge &amp; Smash</span>
+        <span class="ctrl-item"><span class="kbd">E</span> / <span class="kbd">Shift</span> Rally Herd</span>
+        <span class="ctrl-item"><span class="kbd">P</span> Pause</span>
+      </div>
+      <div id="outfitStatusLine" class="outfit-status">
+        Outfit Tier 1: Brave Bandana &middot; Pick up apples &amp; produce crates to heal
+      </div>
+    </footer>
+
+    <!-- Optional On-Screen Touch Controls -->
+    <section id="touchControls" class="touch-panel hidden">
+      <div class="dpad">
+        <div></div>
+        <button data-dir="up" type="button" class="btn-touch">&#9650;</button>
+        <div></div>
+        <button data-dir="left" type="button" class="btn-touch">&#9664;</button>
+        <button data-dir="down" type="button" class="btn-touch">&#9660;</button>
+        <button data-dir="right" type="button" class="btn-touch">&#9654;</button>
+      </div>
+      <div class="touch-actions">
+        <button id="touchChargeBtn" type="button" class="btn btn-primary btn-touch-action">CHARGE</button>
+        <button id="touchRallyBtn" type="button" class="btn btn-secondary btn-touch-action">RALLY HERD</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="./game.js" defer></script>
+</body>
+</html>
